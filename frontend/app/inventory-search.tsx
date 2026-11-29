@@ -1,0 +1,145 @@
+import React, { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Linking, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import * as Location from 'expo-location';
+import { useAuth } from '../contexts/AuthContext';
+import { api } from '../services/api';
+import { MonthlyEntry, conversionParams } from '../services/monthlyInventory';
+import { Lead, formatFloorPricing } from '../constants/leadOptions';
+import { colors, radii } from '../constants/theme';
+import { InventoryDirection } from '../components/InventoryDirection';
+import { ConstructionStage } from '../components/ConstructionStage';
+import PhoneNumbers from '../components/PhoneNumbers';
+import { confirmMapLocation } from '../utils/confirmMapLocation';
+import { getInventoryAmenities } from '../utils/inventory';
+
+type Result = { source: 'inventory' | 'monthly'; record: Lead & MonthlyEntry };
+const empty = { address: '', location: '', min_area: '', max_area: '', floor: '', min_price: '', max_price: '' };
+const amenityOptions = { park_facing: 'Park Facing', park_at_rear: 'Park at Rear', wide_road: 'Wide Road', peaceful_location: 'Peaceful Location', main_road: 'Main Road', corner: 'Corner' };
+
+// Both sources deliberately use this one card and the same capture controls.
+function InventoryResultCard({ item, reload }: { item: Result; reload: () => void }) {
+  const { record, source } = item;
+  const monthly = source === 'monthly';
+  const name = monthly ? record.owner_name : record.name;
+  const [busy, setBusy] = useState(false);
+  const [editingAmenities, setEditingAmenities] = useState(false);
+  const [amenities, setAmenities] = useState<string[]>([]);
+  const save = async (details: Record<string, string>) => {
+    if (monthly) await api.updateMonthlyInventoryDetails(record.id, details);
+    else await api.updateLead(String(record.id), details);
+    reload();
+  };
+  const capture = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') {
+        Alert.alert('Location permission required', 'Allow location access in Settings to capture the inventory location.'); return;
+      }
+      const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const url = `https://www.google.com/maps?q=${coords.latitude},${coords.longitude}`;
+      if (await confirmMapLocation(url, name)) await save({ Property_locationUrl: url });
+    } catch (e: any) { Alert.alert('Unable to save location', e.message); }
+    finally { setBusy(false); }
+  };
+  const prices = !monthly && formatFloorPricing(record.floor_pricing, record.unit);
+  const budget = record.budget_max || record.budget_min;
+  const labels = getInventoryAmenities(record);
+  const openLead = () => router.push(`/leads/${monthly ? (record.converted_lead_id || record.matching_lead_id) : record.id}` as any);
+  return <View style={styles.card}>
+    <View style={styles.row}><Text style={styles.cardTitle}>{name || 'Inventory'}</Text><Text style={styles.tag}>{monthly ? `Monthly Book · ${String(record.book_month).slice(0, 7)}` : record.source_type === 'cold_calling' ? 'Cold Calling' : record.lead_type}</Text></View>
+    {!!record.phone && <PhoneNumbers phone={record.phone} />}
+    <TouchableOpacity style={styles.row} disabled={busy} onPress={() => {
+      if (record.Property_locationUrl) void Linking.openURL(record.Property_locationUrl).catch(() => Alert.alert('Unable to open map'));
+      else void capture();
+    }}><Ionicons name="location" size={18} color={colors.primary} /><Text style={styles.link}>{[record.address, record.location].filter(Boolean).join(', ') || 'Capture location'}</Text>{busy && <ActivityIndicator />}</TouchableOpacity>
+    <View style={styles.row}>{[record.area_size ? `${record.area_size} ${record.area_unit || 'YD'}` : '', record.floor, monthly ? record.configuration : record.bhk, monthly ? record.inventory_status : record.lead_status].filter(Boolean).map((value, i) => <Text key={i} style={styles.tag}>{value}</Text>)}</View>
+    <Text style={styles.price}>{prices || (!monthly && budget ? `${budget} ${record.unit || 'CR'}` : 'Price not specified')}</Text>
+    <View style={styles.row}><InventoryDirection value={record.building_facing || ''} onSave={building_facing => save({ building_facing })} /><ConstructionStage value={record.construction_stage || ''} onSave={construction_stage => save({ construction_stage })} /></View>
+    {!!labels.length && <Text style={styles.muted}>{labels.join(' • ')}</Text>}
+    <View style={styles.row}>
+      <TouchableOpacity style={styles.action} onPress={() => {
+        setAmenities((record.required_amenities || '').split(',').filter(Boolean));
+        setAmenities(previous => [...new Set([...previous, ...Object.keys(amenityOptions).filter(key => ['1', 'true', 'yes'].includes(String(record[key as keyof Lead]).toLowerCase()))])]);
+        setEditingAmenities(true);
+      }}><Text style={styles.link}>Amenities</Text></TouchableOpacity>
+      {(!monthly || !!(record.converted_lead_id || record.matching_lead_id)) ? <TouchableOpacity style={styles.action} onPress={openLead}><Text style={styles.link}>View Inventory</Text></TouchableOpacity> : <TouchableOpacity style={styles.action} onPress={() => router.push({ pathname: '/leads/add', params: conversionParams(record) } as any)}><Text style={styles.link}>Convert to Inventory</Text></TouchableOpacity>}
+    </View>
+    <Modal visible={editingAmenities} transparent animationType="fade" onRequestClose={() => !busy && setEditingAmenities(false)}><View style={styles.overlay}><View style={styles.card}>
+      <Text style={styles.cardTitle}>Amenities</Text>
+      {Object.entries(amenityOptions).map(([key, label]) => <TouchableOpacity disabled={busy} key={key} accessibilityRole="checkbox" accessibilityState={{ checked: amenities.includes(key) }} onPress={() => setAmenities(previous => previous.includes(key) ? previous.filter(value => value !== key) : [...previous, key])} style={styles.action}><Text>{amenities.includes(key) ? '☑' : '☐'} {label}</Text></TouchableOpacity>)}
+      <View style={styles.row}><TouchableOpacity disabled={busy} style={styles.action} onPress={() => setEditingAmenities(false)}><Text>Cancel</Text></TouchableOpacity><TouchableOpacity disabled={busy} style={styles.action} onPress={async () => {
+        setBusy(true);
+        try {
+          const details: Record<string, any> = { required_amenities: amenities.join(',') };
+          if (!monthly) Object.keys(amenityOptions).forEach(key => { details[key] = amenities.includes(key) ? 1 : 0; });
+          await save(details); setEditingAmenities(false);
+        } catch (e: any) { Alert.alert('Unable to save amenities', e.message); }
+        finally { setBusy(false); }
+      }}><Text style={styles.link}>{busy ? 'Saving…' : 'Save'}</Text></TouchableOpacity></View>
+    </View></View></Modal>
+  </View>;
+}
+
+export default function InventorySearchScreen() {
+  const { user } = useAuth();
+  const allowed = !!user?.id && user.username === 'vsawariya';
+  const [criteria, setCriteria] = useState(empty);
+  const [applied, setApplied] = useState<Record<string, string> | null>(null);
+  const [items, setItems] = useState<Result[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const version = useRef(0);
+  const load = useCallback(async (filters: Record<string, string>, nextPage = 1) => {
+    if (!allowed) return;
+    const request = ++version.current;
+    setLoading(true); setError('');
+    try {
+      const result = await api.searchInventory({ ...filters, page: nextPage });
+      if (request !== version.current) return;
+      setItems(previous => nextPage === 1 ? result.items : [...previous, ...result.items]);
+      setTotal(result.total); setPage(result.page); setHasMore(result.has_more);
+    } catch (e: any) { if (request === version.current) setError(e.message); }
+    finally { if (request === version.current) setLoading(false); }
+  }, [allowed]);
+  useFocusEffect(useCallback(() => {
+    if (applied) void load(applied);
+    return () => { version.current++; };
+  }, [applied, load]));
+  const search = () => {
+    const filters = Object.fromEntries(Object.entries(criteria).map(([key, value]) => [key, value.trim()]));
+    if (!Object.values(filters).some(Boolean)) { Alert.alert('Search criteria required', 'Enter at least one search criterion.'); return; }
+    for (const [low, high] of [['min_area', 'max_area'], ['min_price', 'max_price']]) {
+      if ([filters[low], filters[high]].some(value => value && (!Number.isFinite(Number(value)) || Number(value) < 0)) || (filters[low] && filters[high] && Number(filters[low]) > Number(filters[high]))) {
+        Alert.alert('Invalid range', 'Enter non-negative values with minimum no greater than maximum.'); return;
+      }
+    }
+    setItems([]); setHasMore(false); setApplied(filters);
+  };
+  return <SafeAreaView style={styles.screen}>
+    <View style={styles.header}><TouchableOpacity accessibilityLabel="Back" onPress={() => router.back()}><Ionicons name="arrow-back" size={24} color={colors.ink} /></TouchableOpacity><Text style={styles.title}>Find Inventory</Text></View>
+    {!allowed ? <Text style={styles.card}>This screen is available only to vsawariya.</Text> : <FlatList data={items} keyExtractor={item => `${item.source}-${item.record.id}`} contentContainerStyle={styles.list}
+      ListHeaderComponent={<View style={styles.card}><Text style={styles.cardTitle}>Search criteria</Text><View style={styles.grid}>
+        {Object.entries({ address: 'Address', location: 'Location', min_area: 'Minimum area (sq yd)', max_area: 'Maximum area (sq yd)', floor: 'Floor', min_price: 'Minimum price (₹)', max_price: 'Maximum price (₹)' }).map(([key, label]) => <View key={key} style={styles.field}><Text style={styles.muted}>{label}</Text><TextInput accessibilityLabel={label} placeholder={label} style={styles.input} value={criteria[key as keyof typeof empty]} keyboardType={key.startsWith('min_') || key.startsWith('max_') ? 'decimal-pad' : 'default'} onChangeText={value => setCriteria(previous => ({ ...previous, [key]: value }))} onSubmitEditing={search} returnKeyType="search" /></View>)}
+      </View><Text style={styles.muted}>Area ranges are in square yards. Prices are in rupees; unpriced inventory is included.</Text><View style={styles.row}><TouchableOpacity style={styles.action} onPress={() => { version.current++; setCriteria(empty); setApplied(null); setItems([]); setTotal(0); setHasMore(false); setError(''); setLoading(false); }}><Text style={styles.link}>Reset</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" style={[styles.action, styles.primary]} onPress={search}><Text style={{ color: colors.white }}>Search Inventory</Text></TouchableOpacity></View>
+      {applied && <Text style={styles.muted}>{total} inventories found</Text>}
+      {loading && items.length > 0 && <ActivityIndicator color={colors.primary} />}
+      {!!error && <TouchableOpacity onPress={() => applied && void load(applied)}><Text style={{ color: colors.danger }}>{error} · Tap to retry</Text></TouchableOpacity>}
+      </View>}
+      renderItem={({ item }) => <InventoryResultCard item={item} reload={() => applied && void load(applied)} />}
+      ListEmptyComponent={loading ? <ActivityIndicator color={colors.primary} /> : applied && !error ? <Text style={styles.muted}>No inventory matches these criteria.</Text> : null}
+      ListFooterComponent={hasMore ? <TouchableOpacity disabled={loading} style={styles.action} onPress={() => applied && void load(applied, page + 1)}>{loading ? <ActivityIndicator /> : <Text style={styles.link}>Load more</Text>}</TouchableOpacity> : null} />}
+  </SafeAreaView>;
+}
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background }, header: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, backgroundColor: colors.surface }, title: { fontSize: 20, fontWeight: '700', color: colors.ink },
+  list: { padding: 16 }, card: { backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: 16, marginBottom: 12, gap: 12 }, cardTitle: { fontSize: 17, fontWeight: '700', color: colors.ink, flexShrink: 1 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, field: { width: '46%', flexGrow: 1, gap: 6 }, input: { padding: 12, minHeight: 44, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, color: colors.ink },
+  muted: { color: colors.inkMuted, fontSize: 12 }, link: { color: colors.primary, fontWeight: '600', flexShrink: 1 }, tag: { padding: 6, backgroundColor: colors.surfaceMuted, borderRadius: radii.pill, color: colors.inkMuted, fontSize: 12 }, price: { color: '#047857', fontWeight: '600' }, action: { padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm }, primary: { backgroundColor: colors.primary }, overlay: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#0007' },
+});

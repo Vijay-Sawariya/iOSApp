@@ -77,6 +77,7 @@ export default function AddLeadScreen() {
     facing?: string;
     initialLeadType?: string;
     areaUnit?: string;
+    requiredAmenities?: string;
     legacyId?: string;
     legacySource?: string;
     name?: string;
@@ -154,12 +155,12 @@ export default function AddLeadScreen() {
   
   // Additional Amenities (boolean toggles)
   const [amenities, setAmenities] = useState<Record<string, boolean>>({
-    park_facing: false,
-    park_at_rear: false,
-    wide_road: false,
-    peaceful_location: false,
-    main_road: false,
-    corner: false,
+    park_facing: (params.requiredAmenities || '').split(',').includes('park_facing'),
+    park_at_rear: (params.requiredAmenities || '').split(',').includes('park_at_rear'),
+    wide_road: (params.requiredAmenities || '').split(',').includes('wide_road'),
+    peaceful_location: (params.requiredAmenities || '').split(',').includes('peaceful_location'),
+    main_road: (params.requiredAmenities || '').split(',').includes('main_road'),
+    corner: (params.requiredAmenities || '').split(',').includes('corner'),
   });
 
   const isInventory = isInventoryType(leadType);

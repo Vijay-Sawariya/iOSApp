@@ -76,3 +76,31 @@ Deploy the updated backend (`construction_stage.py`, `property_capture.py`,
 or load the updated web homepage to install the same columns automatically.
 Do not apply the web and iOS copies of the migration twice.
 Run `python3 backend/test_construction_stage.py` for isolated validation/sharing checks.
+
+
+## Unified inventory search
+
+As `vsawariya`, open **More → Find Inventory**. Opening and resetting show only
+criteria; no inventory request runs until Search Inventory is pressed with at
+least one criterion. Address, locality, floor, area range and price range combine
+with AND. Area bounds use square yards (SQFT, SQM and ACRE records convert for
+comparison); price bounds use rupees (CR/L/K lead amounts convert for comparison).
+Floor pricing takes priority over lead budgets. Unpriced leads and monthly book
+entries remain eligible under price bounds. Results include seller, builder,
+owner/landlord/agent inventory and cold calling inventory, plus all book months,
+using a single card component and server pagination. Status is visible on cards;
+search includes unavailable records as well as available records.
+
+GPS permission, map confirmation, shared direction/construction captures and the
+existing monthly conversion form are reused. Already converted or matching book
+entries link to the main lead. Both card sources support amenity capture. Before
+saving book amenities, apply
+`backend/migrations/20261129_monthly_inventory_amenities.sql` once to the shared LMS
+database. Deploy `inventory_search.py`, `monthly_inventory.py` and `server.py`,
+then rebuild the app. Existing monthly location and construction migrations are
+still required. Every search API call enforces the exact username.
+
+Validation: `python3 -m unittest discover -s backend -p test_inventory_search.py`
+checks authorization, criteria, query parameterization, unpriced inclusion and
+pagination without a database. Verify live schema, SQL execution, GPS and
+conversion on staging before release.

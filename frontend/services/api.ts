@@ -369,6 +369,12 @@ export const api = {
     if (!response.ok) throw new Error('Could not load monthly book badges.');
     return response.json();
   },
+  searchInventory: async (filters: Record<string, string | number>) => {
+    const response = await fetchWithTimeout(`${API_URL}/api/inventory-search?${monthlyInventoryQuery(filters)}`, { headers: getHeaders() });
+    notifyAuthFailure(response);
+    if (!response.ok) throw new Error(await getApiErrorMessage(response, 'Could not search inventory.'));
+    return response.json();
+  },
   getMonthlyInventory: async (filters: { entry_id?: string; month: string; category: string; search: string; page: number; locations?: string[]; location?: string; address?: string; owner_name?: string; phone?: string; floor?: string; min_area?: string; max_area?: string }): Promise<MonthlyInventoryPage> => {
     const query = monthlyInventoryQuery(filters);
     const response = await fetchWithTimeout(`${API_URL}/api/monthly-inventory?${query}`, { headers: getHeaders() });
@@ -376,7 +382,7 @@ export const api = {
     if (!response.ok) throw new Error(await getApiErrorMessage(response, 'Could not load monthly inventory. Please retry when connected.'));
     return response.json();
   },
-  updateMonthlyInventoryDetails: async (id: number, data: { Property_locationUrl?: string; building_facing?: string; construction_stage?: string }) => {
+  updateMonthlyInventoryDetails: async (id: number, data: { Property_locationUrl?: string; building_facing?: string; construction_stage?: string; required_amenities?: string }) => {
     const response = await fetchWithTimeout(`${API_URL}/api/monthly-inventory/${id}/details`, { method: 'POST', headers: getHeaders(), body: JSON.stringify(data) });
     notifyAuthFailure(response);
     if (!response.ok) {

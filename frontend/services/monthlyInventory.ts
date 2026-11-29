@@ -1,4 +1,5 @@
 export type MonthlyEntry = {
+  required_amenities?: string | null;
   Property_locationUrl?: string | null;
   building_facing?: string | null;
   construction_stage?: string | null;
@@ -28,6 +29,7 @@ export function bookFloors(raw: string): string {
 export function conversionParams(entry: MonthlyEntry): Record<string, string> {
   const rent = entry.category.endsWith('_rent');
   return {
+    requiredAmenities: entry.required_amenities || '',
     googleMapUrl: entry.Property_locationUrl || '', facing: entry.building_facing || '',
     monthlyEntryId: String(entry.id), initialLeadType: 'builder', type: 'inventory',
     name: (entry.owner_name || '').toLowerCase().replace(/(^|[\s('-])(\p{L})/gu, (_, prefix, letter) => prefix + letter.toUpperCase()), phone: (entry.phone || '').split(',')[0].trim(), location: entry.location || '',
