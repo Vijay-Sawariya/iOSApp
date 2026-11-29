@@ -7,7 +7,10 @@ import * as Location from 'expo-location';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import { MonthlyEntry, conversionParams } from '../services/monthlyInventory';
-import { Lead, formatFloorPricing } from '../constants/leadOptions';
+import { CustomDropdown } from '../components/forms/CustomDropdown';
+import { SearchableMultiSelect } from '../components/forms/SearchableMultiSelect';
+import { useSharedDropdowns } from '../services/sharedDropdowns';
+import { Lead, LOCATIONS, formatFloorPricing } from '../constants/leadOptions';
 import { colors, radii } from '../constants/theme';
 import { InventoryDirection } from '../components/InventoryDirection';
 import { ConstructionStage } from '../components/ConstructionStage';
@@ -16,7 +19,7 @@ import { confirmMapLocation } from '../utils/confirmMapLocation';
 import { getInventoryAmenities } from '../utils/inventory';
 
 type Result = { source: 'inventory' | 'monthly'; record: Lead & MonthlyEntry };
-const empty = { address: '', location: '', min_area: '', max_area: '', floor: '', min_price: '', max_price: '' };
+const empty = { lead_type: '', address: '', min_area: '', max_area: '', floor: '', min_price: '', max_price: '' };
 const amenityOptions = { park_facing: 'Park Facing', park_at_rear: 'Park at Rear', wide_road: 'Wide Road', peaceful_location: 'Peaceful Location', main_road: 'Main Road', corner: 'Corner' };
 
 // Both sources deliberately use this one card and the same capture controls.
@@ -24,6 +27,10 @@ function InventoryResultCard({ item, reload }: { item: Result; reload: () => voi
   const { record, source } = item;
   const monthly = source === 'monthly';
   const name = monthly ? record.owner_name : record.name;
+  const mapUrl = record.Property_locationUrl?.trim();
+  const hasMapUrl = Boolean(mapUrl);
+  const leadId = monthly ? record.converted_lead_id || record.matching_lead_id : record.id;
+  const identity = leadId ? `Lead #${leadId}` : `Entry #${record.id}`;
   const [busy, setBusy] = useState(false);
   const [editingAmenities, setEditingAmenities] = useState(false);
   const [amenities, setAmenities] = useState<string[]>([]);
@@ -50,12 +57,14 @@ function InventoryResultCard({ item, reload }: { item: Result; reload: () => voi
   const labels = getInventoryAmenities(record);
   const openLead = () => router.push(`/leads/${monthly ? (record.converted_lead_id || record.matching_lead_id) : record.id}` as any);
   return <View style={styles.card}>
-    <View style={styles.row}><Text style={styles.cardTitle}>{name || 'Inventory'}</Text><Text style={styles.tag}>{monthly ? `Monthly Book · ${String(record.book_month).slice(0, 7)}` : record.source_type === 'cold_calling' ? 'Cold Calling' : record.lead_type}</Text></View>
+    <View style={styles.row}><Text style={[styles.sourceBadge, monthly ? styles.monthlyBadge : styles.inventoryBadge]}>{monthly ? 'Monthly Book Inventory' : 'Inventory'}</Text>
+      <Text style={styles.tag}>{monthly ? String(record.book_month).slice(0, 7) : record.source_type === 'cold_calling' ? 'Cold Calling' : record.lead_type}</Text></View>
+    <Text style={styles.cardTitle}>{identity} · {name || 'Inventory'}</Text>
     {!!record.phone && <PhoneNumbers phone={record.phone} />}
     <TouchableOpacity style={styles.row} disabled={busy} onPress={() => {
-      if (record.Property_locationUrl) void Linking.openURL(record.Property_locationUrl).catch(() => Alert.alert('Unable to open map'));
+      if (mapUrl) void Linking.openURL(mapUrl).catch(() => Alert.alert('Unable to open map'));
       else void capture();
-    }}><Ionicons name="location" size={18} color={colors.primary} /><Text style={styles.link}>{[record.address, record.location].filter(Boolean).join(', ') || 'Capture location'}</Text>{busy && <ActivityIndicator />}</TouchableOpacity>
+    }}><Ionicons name="location" size={18} color={hasMapUrl ? '#EA4335' : colors.primary} /><Text style={[styles.link, hasMapUrl && styles.savedLocation]}>{[record.address, record.location].filter(Boolean).join(', ') || 'Capture location'}</Text>{busy && <ActivityIndicator />}</TouchableOpacity>
     <View style={styles.row}>{[record.area_size ? `${record.area_size} ${record.area_unit || 'YD'}` : '', record.floor, monthly ? record.configuration : record.bhk, monthly ? record.inventory_status : record.lead_status].filter(Boolean).map((value, i) => <Text key={i} style={styles.tag}>{value}</Text>)}</View>
     <Text style={styles.price}>{prices || (!monthly && budget ? `${budget} ${record.unit || 'CR'}` : 'Price not specified')}</Text>
     <View style={styles.row}><InventoryDirection value={record.building_facing || ''} onSave={building_facing => save({ building_facing })} /><ConstructionStage value={record.construction_stage || ''} onSave={construction_stage => save({ construction_stage })} /></View>
@@ -85,10 +94,12 @@ function InventoryResultCard({ item, reload }: { item: Result; reload: () => voi
 }
 
 export default function InventorySearchScreen() {
+  useSharedDropdowns();
+  const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
   const { user } = useAuth();
   const allowed = !!user?.id && user.username === 'vsawariya';
   const [criteria, setCriteria] = useState(empty);
-  const [applied, setApplied] = useState<Record<string, string> | null>(null);
+  const [applied, setApplied] = useState<Record<string, string | string[]> | null>(null);
   const [items, setItems] = useState<Result[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -96,7 +107,7 @@ export default function InventorySearchScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const version = useRef(0);
-  const load = useCallback(async (filters: Record<string, string>, nextPage = 1) => {
+  const load = useCallback(async (filters: Record<string, string | string[]>, nextPage = 1) => {
     if (!allowed) return;
     const request = ++version.current;
     setLoading(true); setError('');
@@ -114,20 +125,26 @@ export default function InventorySearchScreen() {
   }, [applied, load]));
   const search = () => {
     const filters = Object.fromEntries(Object.entries(criteria).map(([key, value]) => [key, value.trim()]));
-    if (!Object.values(filters).some(Boolean)) { Alert.alert('Search criteria required', 'Enter at least one search criterion.'); return; }
+    if (!selectedLocations.length && !Object.values(filters).some(Boolean)) { Alert.alert('Search criteria required', 'Enter at least one search criterion.'); return; }
     for (const [low, high] of [['min_area', 'max_area'], ['min_price', 'max_price']]) {
       if ([filters[low], filters[high]].some(value => value && (!Number.isFinite(Number(value)) || Number(value) < 0)) || (filters[low] && filters[high] && Number(filters[low]) > Number(filters[high]))) {
         Alert.alert('Invalid range', 'Enter non-negative values with minimum no greater than maximum.'); return;
       }
     }
-    setItems([]); setHasMore(false); setApplied(filters);
+    setItems([]); setHasMore(false); setApplied({ ...filters, locations: [...selectedLocations] });
   };
   return <SafeAreaView style={styles.screen}>
     <View style={styles.header}><TouchableOpacity accessibilityLabel="Back" onPress={() => router.back()}><Ionicons name="arrow-back" size={24} color={colors.ink} /></TouchableOpacity><Text style={styles.title}>Find Inventory</Text></View>
     {!allowed ? <Text style={styles.card}>This screen is available only to vsawariya.</Text> : <FlatList data={items} keyExtractor={item => `${item.source}-${item.record.id}`} contentContainerStyle={styles.list}
       ListHeaderComponent={<View style={styles.card}><Text style={styles.cardTitle}>Search criteria</Text><View style={styles.grid}>
-        {Object.entries({ address: 'Address', location: 'Location', min_area: 'Minimum area (sq yd)', max_area: 'Maximum area (sq yd)', floor: 'Floor', min_price: 'Minimum price (₹)', max_price: 'Maximum price (₹)' }).map(([key, label]) => <View key={key} style={styles.field}><Text style={styles.muted}>{label}</Text><TextInput accessibilityLabel={label} placeholder={label} style={styles.input} value={criteria[key as keyof typeof empty]} keyboardType={key.startsWith('min_') || key.startsWith('max_') ? 'decimal-pad' : 'default'} onChangeText={value => setCriteria(previous => ({ ...previous, [key]: value }))} onSubmitEditing={search} returnKeyType="search" /></View>)}
-      </View><Text style={styles.muted}>Area ranges are in square yards. Prices are in rupees; unpriced inventory is included.</Text><View style={styles.row}><TouchableOpacity style={styles.action} onPress={() => { version.current++; setCriteria(empty); setApplied(null); setItems([]); setTotal(0); setHasMore(false); setError(''); setLoading(false); }}><Text style={styles.link}>Reset</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" style={[styles.action, styles.primary]} onPress={search}><Text style={{ color: colors.white }}>Search Inventory</Text></TouchableOpacity></View>
+        {Object.entries({ address: 'Address', min_area: 'Minimum area (sq yd)', max_area: 'Maximum area (sq yd)', floor: 'Floor', min_price: 'Minimum price (₹)', max_price: 'Maximum price (₹)' }).map(([key, label]) => <View key={key} style={styles.field}><Text style={styles.muted}>{label}</Text><TextInput accessibilityLabel={label} placeholder={label} style={styles.input} value={criteria[key as keyof typeof empty]} keyboardType={key.startsWith('min_') || key.startsWith('max_') ? 'decimal-pad' : 'default'} onChangeText={value => setCriteria(previous => ({ ...previous, [key]: value }))} onSubmitEditing={search} returnKeyType="search" /></View>)}
+      </View><CustomDropdown label="Lead type" value={criteria.lead_type === 'sale' ? 'Sale' : criteria.lead_type === 'rent' ? 'Rent' : 'All'}
+        options={['All', 'Sale', 'Rent']} onSelect={value => setCriteria(previous => ({ ...previous, lead_type: value === 'All' ? '' : value.toLowerCase() }))} />
+      <SearchableMultiSelect label="Location" options={LOCATIONS} selectedValues={selectedLocations}
+        placeholder="All locations" searchPlaceholder="Type to search locations..."
+        onToggle={location => setSelectedLocations(previous => previous.includes(location) ? previous.filter(value => value !== location) : [...previous, location])} />
+      <View style={styles.row}>{selectedLocations.map(location => <TouchableOpacity key={location} accessibilityLabel={`Remove ${location}`} onPress={() => setSelectedLocations(previous => previous.filter(value => value !== location))}><Text style={styles.tag}>{location} ×</Text></TouchableOpacity>)}</View>
+      <Text style={styles.muted}>Area ranges are in square yards. Prices are in rupees; unpriced inventory is included.</Text><View style={styles.row}><TouchableOpacity style={styles.action} onPress={() => { version.current++; setCriteria(empty); setSelectedLocations([]); setApplied(null); setItems([]); setTotal(0); setHasMore(false); setError(''); setLoading(false); }}><Text style={styles.link}>Reset</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" style={[styles.action, styles.primary]} onPress={search}><Text style={{ color: colors.white }}>Search Inventory</Text></TouchableOpacity></View>
       {applied && <Text style={styles.muted}>{total} inventories found</Text>}
       {loading && items.length > 0 && <ActivityIndicator color={colors.primary} />}
       {!!error && <TouchableOpacity onPress={() => applied && void load(applied)}><Text style={{ color: colors.danger }}>{error} · Tap to retry</Text></TouchableOpacity>}
@@ -141,5 +158,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background }, header: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, backgroundColor: colors.surface }, title: { fontSize: 20, fontWeight: '700', color: colors.ink },
   list: { padding: 16 }, card: { backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: 16, marginBottom: 12, gap: 12 }, cardTitle: { fontSize: 17, fontWeight: '700', color: colors.ink, flexShrink: 1 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, field: { width: '46%', flexGrow: 1, gap: 6 }, input: { padding: 12, minHeight: 44, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, color: colors.ink },
+  savedLocation: { color: '#EA4335' }, sourceBadge: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: radii.pill, fontSize: 12, fontWeight: '700' }, inventoryBadge: { backgroundColor: '#DBEAFE', color: '#1E40AF' }, monthlyBadge: { backgroundColor: '#EDE9FE', color: '#6D28D9' },
   muted: { color: colors.inkMuted, fontSize: 12 }, link: { color: colors.primary, fontWeight: '600', flexShrink: 1 }, tag: { padding: 6, backgroundColor: colors.surfaceMuted, borderRadius: radii.pill, color: colors.inkMuted, fontSize: 12 }, price: { color: '#047857', fontWeight: '600' }, action: { padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm }, primary: { backgroundColor: colors.primary }, overlay: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#0007' },
 });

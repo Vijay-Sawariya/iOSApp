@@ -369,7 +369,7 @@ export const api = {
     if (!response.ok) throw new Error('Could not load monthly book badges.');
     return response.json();
   },
-  searchInventory: async (filters: Record<string, string | number>) => {
+  searchInventory: async (filters: Record<string, string | number | string[]>) => {
     const response = await fetchWithTimeout(`${API_URL}/api/inventory-search?${monthlyInventoryQuery(filters)}`, { headers: getHeaders() });
     notifyAuthFailure(response);
     if (!response.ok) throw new Error(await getApiErrorMessage(response, 'Could not search inventory.'));
