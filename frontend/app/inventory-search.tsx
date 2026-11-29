@@ -99,6 +99,7 @@ export default function InventorySearchScreen() {
   const { user } = useAuth();
   const allowed = !!user?.id && user.username === 'vsawariya';
   const [criteria, setCriteria] = useState(empty);
+  const [criteriaExpanded, setCriteriaExpanded] = useState(true);
   const [applied, setApplied] = useState<Record<string, string | string[]> | null>(null);
   const [items, setItems] = useState<Result[]>([]);
   const [page, setPage] = useState(1);
@@ -136,19 +137,23 @@ export default function InventorySearchScreen() {
   return <SafeAreaView style={styles.screen}>
     <View style={styles.header}><TouchableOpacity accessibilityLabel="Back" onPress={() => router.back()}><Ionicons name="arrow-back" size={24} color={colors.ink} /></TouchableOpacity><Text style={styles.title}>Find Inventory</Text></View>
     {!allowed ? <Text style={styles.card}>This screen is available only to vsawariya.</Text> : <FlatList data={items} keyExtractor={item => `${item.source}-${item.record.id}`} contentContainerStyle={styles.list}
-      ListHeaderComponent={<View style={styles.card}><Text style={styles.cardTitle}>Search criteria</Text><View style={styles.grid}>
+      ListHeaderComponent={<View style={styles.card}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={criteriaExpanded ? 'Hide search criteria' : 'Show search criteria'} accessibilityState={{ expanded: criteriaExpanded }} style={styles.criteriaHeader} onPress={() => setCriteriaExpanded(previous => !previous)}>
+          <Text style={styles.cardTitle}>Search criteria</Text><View style={styles.row}><Text style={styles.link}>{criteriaExpanded ? 'Hide' : 'Show'}</Text><Ionicons name={criteriaExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} /></View>
+        </TouchableOpacity>
+        {criteriaExpanded && <View style={styles.criteriaBody}><View style={styles.grid}>
         {Object.entries({ address: 'Address', min_area: 'Minimum area (sq yd)', max_area: 'Maximum area (sq yd)', floor: 'Floor', min_price: 'Minimum price (₹)', max_price: 'Maximum price (₹)' }).map(([key, label]) => <View key={key} style={styles.field}><Text style={styles.muted}>{label}</Text><TextInput accessibilityLabel={label} placeholder={label} style={styles.input} value={criteria[key as keyof typeof empty]} keyboardType={key.startsWith('min_') || key.startsWith('max_') ? 'decimal-pad' : 'default'} onChangeText={value => setCriteria(previous => ({ ...previous, [key]: value }))} onSubmitEditing={search} returnKeyType="search" /></View>)}
-      </View><CustomDropdown label="Lead type" value={criteria.lead_type === 'sale' ? 'Sale' : criteria.lead_type === 'rent' ? 'Rent' : 'All'}
-        options={['All', 'Sale', 'Rent']} onSelect={value => setCriteria(previous => ({ ...previous, lead_type: value === 'All' ? '' : value.toLowerCase() }))} />
-      <CustomDropdown label="Capture status" value={criteria.capture_filter === 'location_missing' ? 'Location is not captured' : criteria.capture_filter === 'direction_missing' ? 'Direction is not captured' : 'All'}
+      </View><View style={styles.grid}><View style={styles.dropdownField}><CustomDropdown label="Lead type" value={criteria.lead_type === 'sale' ? 'Sale' : criteria.lead_type === 'rent' ? 'Rent' : 'All'}
+        options={['All', 'Sale', 'Rent']} onSelect={value => setCriteria(previous => ({ ...previous, lead_type: value === 'All' ? '' : value.toLowerCase() }))} /></View>
+      <View style={styles.dropdownField}><CustomDropdown label="Capture status" value={criteria.capture_filter === 'location_missing' ? 'Location is not captured' : criteria.capture_filter === 'direction_missing' ? 'Direction is not captured' : 'All'}
+        displayValue={criteria.capture_filter === 'location_missing' ? 'Missing location' : criteria.capture_filter === 'direction_missing' ? 'Missing direction' : 'All'}
         options={['All', 'Location is not captured', 'Direction is not captured']}
-        onSelect={value => setCriteria(previous => ({ ...previous, capture_filter: value === 'All' ? '' : value === 'Location is not captured' ? 'location_missing' : 'direction_missing' }))} />
+        onSelect={value => setCriteria(previous => ({ ...previous, capture_filter: value === 'All' ? '' : value === 'Location is not captured' ? 'location_missing' : 'direction_missing' }))} /></View></View>
       <SearchableMultiSelect label="Location" options={LOCATIONS} selectedValues={selectedLocations}
         placeholder="All locations" searchPlaceholder="Type to search locations..."
         onToggle={location => setSelectedLocations(previous => previous.includes(location) ? previous.filter(value => value !== location) : [...previous, location])} />
-      <View style={styles.row}>{selectedLocations.map(location => <TouchableOpacity key={location} accessibilityLabel={`Remove ${location}`} onPress={() => setSelectedLocations(previous => previous.filter(value => value !== location))}><Text style={styles.tag}>{location} ×</Text></TouchableOpacity>)}</View>
-      <Text style={styles.muted}>Area ranges are in square yards. Prices are in rupees; unpriced inventory is included.</Text><View style={styles.row}><TouchableOpacity style={styles.action} onPress={() => { version.current++; setCriteria(empty); setSelectedLocations([]); setApplied(null); setItems([]); setTotal(0); setHasMore(false); setError(''); setLoading(false); }}><Text style={styles.link}>Reset</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" style={[styles.action, styles.primary]} onPress={search}><Text style={{ color: colors.white }}>Search Inventory</Text></TouchableOpacity></View>
-      {applied && <Text style={styles.muted}>{total} inventories found</Text>}
+      <Text style={styles.muted}>Area ranges are in square yards. Prices are in rupees; unpriced inventory is included.</Text><View style={styles.row}><TouchableOpacity style={styles.action} onPress={() => { version.current++; setCriteria(empty); setSelectedLocations([]); setApplied(null); setItems([]); setTotal(0); setHasMore(false); setError(''); setLoading(false); }}><Text style={styles.link}>Reset</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" style={[styles.action, styles.primary]} onPress={search}><Text style={{ color: colors.white }}>Search Inventory</Text></TouchableOpacity></View></View>}
+      {applied && !error && !loading && <Text style={styles.muted}>{total} inventories found</Text>}
       {loading && items.length > 0 && <ActivityIndicator color={colors.primary} />}
       {!!error && <TouchableOpacity onPress={() => applied && void load(applied)}><Text style={{ color: colors.danger }}>{error} · Tap to retry</Text></TouchableOpacity>}
       </View>}
@@ -160,6 +165,7 @@ export default function InventorySearchScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background }, header: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, backgroundColor: colors.surface }, title: { fontSize: 20, fontWeight: '700', color: colors.ink },
   list: { padding: 16 }, card: { backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: 16, marginBottom: 12, gap: 12 }, cardTitle: { fontSize: 17, fontWeight: '700', color: colors.ink, flexShrink: 1 },
+  criteriaHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }, criteriaBody: { gap: 8 }, dropdownField: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, field: { width: '46%', flexGrow: 1, gap: 6 }, input: { padding: 12, minHeight: 44, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, color: colors.ink },
   savedLocation: { color: '#EA4335' }, sourceBadge: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: radii.pill, fontSize: 12, fontWeight: '700' }, inventoryBadge: { backgroundColor: '#DBEAFE', color: '#1E40AF' }, monthlyBadge: { backgroundColor: '#EDE9FE', color: '#6D28D9' },
   muted: { color: colors.inkMuted, fontSize: 12 }, link: { color: colors.primary, fontWeight: '600', flexShrink: 1 }, tag: { padding: 6, backgroundColor: colors.surfaceMuted, borderRadius: radii.pill, color: colors.inkMuted, fontSize: 12 }, price: { color: '#047857', fontWeight: '600' }, action: { padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm }, primary: { backgroundColor: colors.primary }, overlay: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#0007' },
