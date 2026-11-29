@@ -155,6 +155,7 @@ export default function AddLeadScreen() {
   
   // Additional Amenities (boolean toggles)
   const [amenities, setAmenities] = useState<Record<string, boolean>>({
+    ...Object.fromEntries((params.requiredAmenities || '').split(',').filter(Boolean).map(key => [key, true])),
     park_facing: (params.requiredAmenities || '').split(',').includes('park_facing'),
     park_at_rear: (params.requiredAmenities || '').split(',').includes('park_at_rear'),
     wide_road: (params.requiredAmenities || '').split(',').includes('wide_road'),

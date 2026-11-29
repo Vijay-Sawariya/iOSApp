@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, Text, View } fr
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '../constants/theme';
 
-export const CONSTRUCTION_STAGES = ['', 'Demolished', 'Basement Digging', 'Basement Slab Completed', 'FF Slab Completed', 'SF Slab Completed', 'TF Slab Completed', 'Structure Ready', 'Interior Work Going On', 'Final Stage'];
+export const CONSTRUCTION_STAGES = ['', 'Old Structure', 'Ready', 'Demolished', 'Basement Digging', 'Basement Slab Completed', 'FF Slab Completed', 'SF Slab Completed', 'TF Slab Completed', 'Structure Ready', 'Interior Work Going On', 'Final Stage'];
 
 export function ConstructionStage({ value, onSave }: { value: string; onSave: (stage: string) => Promise<void> }) {
   const [saving, setSaving] = useState(false);

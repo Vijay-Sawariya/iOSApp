@@ -19,8 +19,8 @@ import { confirmMapLocation } from '../utils/confirmMapLocation';
 import { getInventoryAmenities } from '../utils/inventory';
 
 type Result = { source: 'inventory' | 'monthly'; record: Lead & MonthlyEntry };
-const empty = { lead_type: '', address: '', min_area: '', max_area: '', floor: '', min_price: '', max_price: '' };
-const amenityOptions = { park_facing: 'Park Facing', park_at_rear: 'Park at Rear', wide_road: 'Wide Road', peaceful_location: 'Peaceful Location', main_road: 'Main Road', corner: 'Corner' };
+const empty = { capture_filter: '', lead_type: '', address: '', min_area: '', max_area: '', floor: '', min_price: '', max_price: '' };
+const amenityOptions = { park_facing: 'Park Facing', park_at_rear: 'Park at Rear', wide_road: 'Wide Road', peaceful_location: 'Peaceful Location', main_road: 'Main Road', corner: 'Corner', t_point: 'T-Point' };
 
 // Both sources deliberately use this one card and the same capture controls.
 function InventoryResultCard({ item, reload }: { item: Result; reload: () => void }) {
@@ -84,7 +84,7 @@ function InventoryResultCard({ item, reload }: { item: Result; reload: () => voi
         setBusy(true);
         try {
           const details: Record<string, any> = { required_amenities: amenities.join(',') };
-          if (!monthly) Object.keys(amenityOptions).forEach(key => { details[key] = amenities.includes(key) ? 1 : 0; });
+          if (!monthly) Object.keys(amenityOptions).filter(key => key !== 't_point').forEach(key => { details[key] = amenities.includes(key) ? 1 : 0; });
           await save(details); setEditingAmenities(false);
         } catch (e: any) { Alert.alert('Unable to save amenities', e.message); }
         finally { setBusy(false); }
@@ -140,6 +140,9 @@ export default function InventorySearchScreen() {
         {Object.entries({ address: 'Address', min_area: 'Minimum area (sq yd)', max_area: 'Maximum area (sq yd)', floor: 'Floor', min_price: 'Minimum price (₹)', max_price: 'Maximum price (₹)' }).map(([key, label]) => <View key={key} style={styles.field}><Text style={styles.muted}>{label}</Text><TextInput accessibilityLabel={label} placeholder={label} style={styles.input} value={criteria[key as keyof typeof empty]} keyboardType={key.startsWith('min_') || key.startsWith('max_') ? 'decimal-pad' : 'default'} onChangeText={value => setCriteria(previous => ({ ...previous, [key]: value }))} onSubmitEditing={search} returnKeyType="search" /></View>)}
       </View><CustomDropdown label="Lead type" value={criteria.lead_type === 'sale' ? 'Sale' : criteria.lead_type === 'rent' ? 'Rent' : 'All'}
         options={['All', 'Sale', 'Rent']} onSelect={value => setCriteria(previous => ({ ...previous, lead_type: value === 'All' ? '' : value.toLowerCase() }))} />
+      <CustomDropdown label="Capture status" value={criteria.capture_filter === 'location_missing' ? 'Location is not captured' : criteria.capture_filter === 'direction_missing' ? 'Direction is not captured' : 'All'}
+        options={['All', 'Location is not captured', 'Direction is not captured']}
+        onSelect={value => setCriteria(previous => ({ ...previous, capture_filter: value === 'All' ? '' : value === 'Location is not captured' ? 'location_missing' : 'direction_missing' }))} />
       <SearchableMultiSelect label="Location" options={LOCATIONS} selectedValues={selectedLocations}
         placeholder="All locations" searchPlaceholder="Type to search locations..."
         onToggle={location => setSelectedLocations(previous => previous.includes(location) ? previous.filter(value => value !== location) : [...previous, location])} />

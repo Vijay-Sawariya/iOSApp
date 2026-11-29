@@ -64,7 +64,7 @@ entry was deleted or is no longer available. Missing database columns return
 
 ## Shared construction stages
 
-Inventory and Monthly Books cards support nine construction stages and Not specified
+Inventory and Monthly Books cards support eleven construction stages and Not specified
 to clear a stage. Changes share automatically by normalized address and locality,
 including other floors and book months. Focus/refresh reloads changes from web or
 other devices. Inventory edits use the existing offline queue; monthly edits are online.
@@ -104,3 +104,23 @@ Validation: `python3 -m unittest discover -s backend -p test_inventory_search.py
 checks authorization, criteria, query parameterization, unpriced inclusion and
 pagination without a database. Verify live schema, SQL execution, GPS and
 conversion on staging before release.
+
+
+### Unified search deduplication and capture filters
+
+Find Inventory sorts by location and natural address before pagination. Each
+normalized address/location pair appears once: the highest-ID active inventory
+lead takes priority, otherwise the newest book month and highest entry ID wins.
+Monthly rows stay hidden whenever main inventory exists, even if that lead does
+not satisfy other search criteria. Rows with blank address or locality retain
+separate identities. Counts and pagination use the same deduplicated set.
+
+Capture status offers All, Location is not captured, and Direction is not
+captured. It checks shared captures across matching records, including older
+book entries. A capture filter alone is a valid search criterion.
+
+The shared construction picker and backend validator now include Old Structure
+and Ready on every screen using that picker. T-Point uses the existing
+required_amenities field; the dropdown API supplies it alongside database-defined
+amenities, and monthly conversion retains it. No additional database columns
+are needed for these options. Deploy the updated backend and rebuild the app.

@@ -25,7 +25,7 @@ const amenityLabels = {
   park_facing: 'Park Facing', park_at_rear: 'Park at Rear', wide_road: 'Wide Road',
   peaceful_location: 'Peaceful Location', main_road: 'Main Road', corner: 'Corner',
   park: 'Park', gated_community: 'Gated Community', sample_flat: 'Sample Flat',
-  parking: 'Parking', lift: 'Lift', stilt: 'Stilt',
+  t_point: 'T-Point', parking: 'Parking', lift: 'Lift', stilt: 'Stilt',
 } as const;
 
 export const getInventoryAmenities = (lead: Lead): string[] => {
@@ -34,7 +34,7 @@ export const getInventoryAmenities = (lead: Lead): string[] => {
   const labels = new Map<string, string>();
   const add = (label: string) => labels.set(normalizeSearchText(label), label);
   for (const [key, label] of Object.entries(amenityLabels)) {
-    if (enabled(lead[key as keyof typeof amenityLabels])) add(label);
+    if (enabled(lead[key as keyof Lead])) add(label);
   }
   for (const value of (lead.required_amenities || '').split(/[,;|\n]+/)) {
     const name = value.trim();
