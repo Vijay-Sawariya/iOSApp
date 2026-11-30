@@ -1,3 +1,4 @@
+import SavedMapAddress from '../components/SavedMapAddress';
 import { filterScrollProps, useFilterPanel } from '../hooks/useFilterPanel';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
@@ -150,12 +151,12 @@ export default function MapViewScreen() {
           <View style={styles.cardHeader}>
             <View style={styles.nameSection}>
               <Text style={styles.propertyName} numberOfLines={1}>{item.name}</Text>
-              {addressLocationText && (
+              {addressLocationText && (item.Property_locationUrl?.trim() ? <SavedMapAddress address={addressLocationText} url={item.Property_locationUrl} /> : (
                 <View style={styles.locationRow}>
                   <Ionicons name="location-outline" size={14} color="#6B7280" />
                   <Text style={styles.locationText} numberOfLines={2}>{addressLocationText}</Text>
                 </View>
-              )}
+              ))}
             </View>
             <View style={[styles.typeBadge, { backgroundColor: typeInfo.bg }]}>
               <Text style={[styles.typeBadgeText, { color: typeInfo.text }]}>{typeInfo.label}</Text>

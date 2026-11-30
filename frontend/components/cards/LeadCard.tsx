@@ -1,3 +1,4 @@
+import SavedMapAddress from '../SavedMapAddress';
 import React, { useState } from 'react';
 import {
   View,
@@ -108,23 +109,14 @@ export const LeadCard: React.FC<LeadCardProps> = ({
           </View>
         )}
 
-        {addressLocation && (
+        {addressLocation && (hasMapUrl && canViewSensitive ? (
+          <SavedMapAddress address={addressLocation} url={lead.Property_locationUrl!} />
+        ) : (
           <View style={styles.infoRow}>
             <Ionicons name="location-outline" size={14} color="#6B7280" />
-            {hasMapUrl && canViewSensitive ? (
-              <TouchableOpacity onPress={openMapUrl}>
-                <Text style={[styles.infoText, styles.mapLink]}>{addressLocation}</Text>
-              </TouchableOpacity>
-            ) : (
-              <Text style={styles.infoText}>{addressLocation}</Text>
-            )}
-            {hasMapUrl && (
-              <TouchableOpacity style={styles.mapIconButton} onPress={openMapUrl}>
-                <Ionicons name="map" size={16} color={colors.primary} />
-              </TouchableOpacity>
-            )}
+            <Text style={styles.infoText}>{addressLocation}</Text>
           </View>
-        )}
+        ))}
 
         <View style={styles.propertyInfo}>
           {lead.property_type && <Text style={styles.propertyText}>{lead.property_type}</Text>}

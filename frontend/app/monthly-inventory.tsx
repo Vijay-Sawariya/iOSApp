@@ -1,4 +1,4 @@
-import GoogleMapsIcon from '../components/GoogleMapsIcon';
+import SavedMapAddress from '../components/SavedMapAddress';
 import * as Location from 'expo-location';
 import { confirmMapLocation } from '../utils/confirmMapLocation';
 import { ConstructionStage } from '../components/ConstructionStage';
@@ -73,21 +73,20 @@ function BookCard({ onDetailsSaved, item, onPdf, onDelete, deleting, onStatusSav
     {status !== 'Available' && <Text style={{ color: '#9a3412', fontWeight: '700' }}>{status} · Avoid availability calls</Text>}
     <Text style={styles.cardTitle}>{item.owner_name || 'Inventory entry'}</Text>
     {!!item.phone && <PhoneNumbers phone={item.phone} textStyle={styles.phone} />}
+{hasMapUrl ? <SavedMapAddress address={[item.address, item.location].filter(Boolean).join(', ')} url={mapUrl!} /> : (
     <View style={styles.addressRow}>
-      <Ionicons name="location" size={16} color={hasMapUrl ? '#EA4335' : '#6B7280'} />
+      <Ionicons name="location" size={16} color="#6B7280" />
       <TouchableOpacity style={styles.locationLink} accessibilityRole="button"
         accessibilityLabel={hasMapUrl ? 'Open inventory location in Google Maps' : 'Capture current inventory location'}
         disabled={!hasMapUrl && capturing} onPress={() => hasMapUrl ? openMap() : void captureLocation()}>
-        <Text numberOfLines={2} style={[styles.address, { flexShrink: 1, color: colors.primary, textDecorationLine: 'underline' }]}>
+        <Text numberOfLines={2} style={[styles.address, { flexShrink: 1, color: hasMapUrl ? '#EA4335' : colors.primary, textDecorationLine: hasMapUrl ? 'none' : 'underline' }]}>
           {[item.address, item.location].filter(Boolean).join(', ') || 'Capture location'}
         </Text>
         {capturing && <ActivityIndicator size="small" color={colors.primary} />}
       </TouchableOpacity>
-      {hasMapUrl && <TouchableOpacity style={styles.mapIconButton} hitSlop={8} accessibilityRole="button"
-        accessibilityLabel="Open inventory location in Google Maps" onPress={openMap}>
-        <GoogleMapsIcon />
-      </TouchableOpacity>}
+
     </View>
+)}
     <Text style={styles.muted}>{item.book_month.slice(0, 7)} · {item.category.replace('_', ' ')}</Text>
     <View style={styles.tags}>
       <ConstructionStage value={item.construction_stage || ''} onSave={construction_stage => saveDetails({ construction_stage })} />

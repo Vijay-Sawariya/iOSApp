@@ -1,3 +1,5 @@
+import SavedMapAddress from '../../components/SavedMapAddress';
+import GoogleMapsIcon from '../../components/GoogleMapsIcon';
 import { loadInventoryEditPricing } from '../../utils/inventoryEditPricing';
 import { canViewLeadContacts } from '../../utils/contactAccess';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
@@ -897,7 +899,7 @@ export default function LeadDetailScreen() {
               accessibilityRole="button"
               accessibilityLabel="Open location in Google Maps"
             >
-              <Ionicons name="map-outline" size={20} color="#FFFFFF" />
+              <GoogleMapsIcon />
               <Text style={styles.mapActionButtonText}>Google Maps</Text>
             </TouchableOpacity>
           ) : null}
@@ -1009,14 +1011,8 @@ export default function LeadDetailScreen() {
           <View style={styles.detailRow}>
             <Ionicons name="location" size={18} color="#6B7280" />
             <Text style={styles.detailLabel}>Location</Text>
-            {lead.Property_locationUrl ? (
-              <TouchableOpacity 
-                onPress={() => Linking.openURL(lead.Property_locationUrl)}
-                style={styles.mapLinkContainer}
-              >
-                <Text style={styles.mapLinkText}>{lead.location}</Text>
-                <Ionicons name="open-outline" size={16} color="#3B82F6" />
-              </TouchableOpacity>
+            {canViewData && lead.Property_locationUrl?.trim() ? (
+              <SavedMapAddress address={lead.location} url={lead.Property_locationUrl} />
             ) : (
               <Text style={styles.detailValue}>{lead.location}</Text>
             )}
@@ -1028,14 +1024,8 @@ export default function LeadDetailScreen() {
           <View style={styles.detailRow}>
             <Ionicons name="home" size={18} color="#6B7280" />
             <Text style={styles.detailLabel}>Address</Text>
-            {lead.Property_locationUrl ? (
-              <TouchableOpacity 
-                onPress={() => Linking.openURL(lead.Property_locationUrl)}
-                style={styles.mapLinkContainer}
-              >
-                <Text style={styles.mapLinkText}>{displayAddress}</Text>
-                <Ionicons name="open-outline" size={16} color="#3B82F6" />
-              </TouchableOpacity>
+            {canViewData && lead.Property_locationUrl?.trim() ? (
+              <SavedMapAddress address={displayAddress} url={lead.Property_locationUrl} />
             ) : (
               <Text style={styles.detailValue}>{displayAddress}</Text>
             )}

@@ -1,3 +1,4 @@
+import SavedMapAddress from '../components/SavedMapAddress';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -59,7 +60,8 @@ export default function GlobalSearch() {
           <Text style={styles.heading}>{group.label} ({group.total})</Text>
           {group.items.map(item => <TouchableOpacity key={item.row.id} style={styles.card} disabled={!item.url} onPress={() => router.push(item.url as any)}>
             <Text style={styles.heading}>{item.row.name || item.row.full_name || item.row.builder_name || item.row.owner_name || group.label} #{item.row.id}</Text>
-            {Object.entries(item.row).filter(([k, v]) => k !== 'id' && v != null && v !== '').map(([k, v]) => <Text key={k}>{k.replace(/_/g, ' ')}: {String(v)}</Text>)}
+            {item.row.Property_locationUrl?.trim() && <SavedMapAddress address={[item.row.address, item.row.location].filter(Boolean).join(', ')} url={item.row.Property_locationUrl} />}
+            {Object.entries(item.row).filter(([k, v]) => k !== 'id' && k !== 'Property_locationUrl' && !(item.row.Property_locationUrl?.trim() && ['address', 'location'].includes(k)) && v != null && v !== '').map(([k, v]) => <Text key={k}>{k.replace(/_/g, ' ')}: {String(v)}</Text>)}
             {!!item.url && <Text style={styles.link}>Open source</Text>}
           </TouchableOpacity>)}
           {group.total > 20 && <View style={styles.toggle}>

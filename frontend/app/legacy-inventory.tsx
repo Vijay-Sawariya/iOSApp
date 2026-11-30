@@ -1,3 +1,4 @@
+import SavedMapAddress from '../components/SavedMapAddress';
 import { filterScrollProps, useFilterPanel } from '../hooks/useFilterPanel';
 import React, { useCallback, useState } from 'react';
 import {
@@ -443,7 +444,9 @@ function LegacyInventoryCard({
         </View>
       </View>
       {item.phone ? <Text style={styles.phoneText}>{item.phone}</Text> : null}
-      {item.address ? <Text style={styles.addressText} numberOfLines={1}>{item.address}</Text> : null}
+      {item.can_view_sensitive !== false && (item.Property_locationUrl || item.property_location_url || item.location_url)?.trim()
+        ? <SavedMapAddress address={[item.address, item.location].filter(Boolean).join(', ')} url={item.Property_locationUrl || item.property_location_url || item.location_url} />
+        : item.address ? <Text style={styles.addressText} numberOfLines={1}>{item.address}</Text> : null}
       <Text style={styles.notes} numberOfLines={3}>{item.notes || 'No message captured yet'}</Text>
       <View style={styles.metaGrid}>
         <Text style={styles.metaPill}>{item.status || 'Pending'}</Text>

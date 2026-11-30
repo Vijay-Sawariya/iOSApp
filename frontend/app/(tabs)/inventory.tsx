@@ -1,4 +1,4 @@
-import GoogleMapsIcon from '../../components/GoogleMapsIcon';
+import SavedMapAddress from '../../components/SavedMapAddress';
 import { ConstructionStage } from '../../components/ConstructionStage';
 import { InventoryDirection } from '../../components/InventoryDirection';
 import * as Location from 'expo-location';
@@ -977,8 +977,9 @@ export default function InventoryLeadsScreen() {
           <View style={styles.contactDetails}>
             <View style={{ width: '100%' }}>          {/* Address & Location Row */}
           {(item.address || item.location || canViewData) && (
+            canViewData && hasMapUrl ? <SavedMapAddress address={displayAddressLocation || 'Address not provided'} url={item.Property_locationUrl!} /> : (
             <View style={styles.addressRow}>
-              <Ionicons name="location" size={16} color={canViewData && hasMapUrl ? "#EA4335" : "#6B7280"} />
+              <Ionicons name="location" size={16} color="#6B7280" />
               {canViewData ? (
                 <TouchableOpacity
                   style={styles.locationLink}
@@ -993,7 +994,7 @@ export default function InventoryLeadsScreen() {
                   activeOpacity={0.7}
                 >
                   <Text
-                    style={[styles.infoText, styles.linkText]}
+                    style={[styles.infoText, styles.linkText, hasMapUrl && { color: '#EA4335', textDecorationLine: 'none', fontWeight: '600' }]}
                     numberOfLines={2}
                   >
                     {displayAddressLocation || 'Address not provided'}
@@ -1008,21 +1009,9 @@ export default function InventoryLeadsScreen() {
                   {displayAddressLocation}
                 </Text>
               )}
-              {canViewData && hasMapUrl && (
-                <TouchableOpacity
-                  style={styles.mapIconButton}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open ${item.name} location in Google Maps`}
-                  onPress={(event) => {
-                    event.stopPropagation();
-                    openMapUrl(item.Property_locationUrl!);
-                  }}
-                >
-                  <GoogleMapsIcon />
-                </TouchableOpacity>
-              )}
+
             </View>
+)
           )}
           </View>
             <View style={{ width: '100%' }}>          {/* Phone Row - Only show Call/WhatsApp if user can view data */}
@@ -2617,7 +2606,7 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   contactDetails: { width: '100%', gap: 2 },
-  addressRow: { flexDirection: 'row', alignItems: 'center', minHeight: 28 },
+  addressRow: { flexDirection: 'row', alignItems: 'center', minHeight: 36, gap: 2 },
   phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   phoneLink: { flexDirection: 'row', alignItems: 'center', minHeight: 48, flexShrink: 1, gap: 8 },
   phoneText: { fontSize: 14, lineHeight: 20, color: colors.inkMuted, flexShrink: 1 },

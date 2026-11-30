@@ -65,7 +65,7 @@ function InventoryResultCard({ item, reload }: { item: Result; reload: () => voi
     <TouchableOpacity style={styles.addressRow} disabled={busy} onPress={() => {
       if (mapUrl) void Linking.openURL(mapUrl).catch(() => Alert.alert('Unable to open map'));
       else void capture();
-    }}><>{hasMapUrl ? <GoogleMapsIcon /> : <Ionicons name="location" size={18} color={colors.primary} />}</><Text style={[styles.link, hasMapUrl && styles.savedLocation]}>{[record.address, record.location].filter(Boolean).join(', ') || 'Capture location'}</Text>{busy && <ActivityIndicator />}</TouchableOpacity>
+    }}>{hasMapUrl ? <GoogleMapsIcon /> : <Ionicons name="location" size={18} color={colors.primary} />}<Text style={[styles.link, hasMapUrl && styles.savedLocation]}>{[record.address, record.location].filter(Boolean).join(', ') || 'Capture location'}</Text>{busy && <ActivityIndicator />}</TouchableOpacity>
     <View style={styles.row}>{[record.area_size ? `${record.area_size} ${record.area_unit || 'YD'}` : '', record.floor, monthly ? record.configuration : record.bhk, monthly ? record.inventory_status : record.lead_status].filter(Boolean).map((value, i) => <Text key={i} style={styles.tag}>{value}</Text>)}</View>
     <Text style={styles.price}>{prices || (!monthly && budget ? `${budget} ${record.unit || 'CR'}` : 'Price not specified')}</Text>
     <View style={styles.row}><InventoryDirection value={record.building_facing || ''} onSave={building_facing => save({ building_facing })} /><ConstructionStage value={record.construction_stage || ''} onSave={construction_stage => save({ construction_stage })} /></View>
