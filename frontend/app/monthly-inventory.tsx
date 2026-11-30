@@ -1,3 +1,4 @@
+import GoogleMapsIcon from '../components/GoogleMapsIcon';
 import * as Location from 'expo-location';
 import { confirmMapLocation } from '../utils/confirmMapLocation';
 import { ConstructionStage } from '../components/ConstructionStage';
@@ -84,7 +85,7 @@ function BookCard({ onDetailsSaved, item, onPdf, onDelete, deleting, onStatusSav
       </TouchableOpacity>
       {hasMapUrl && <TouchableOpacity style={styles.mapIconButton} hitSlop={8} accessibilityRole="button"
         accessibilityLabel="Open inventory location in Google Maps" onPress={openMap}>
-        <Ionicons name="map" size={16} color="#FFFFFF" />
+        <GoogleMapsIcon />
       </TouchableOpacity>}
     </View>
     <Text style={styles.muted}>{item.book_month.slice(0, 7)} · {item.category.replace('_', ' ')}</Text>
@@ -315,7 +316,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 17, fontWeight: '700', color: colors.ink }, phone: { color: colors.accent, fontSize: 15, fontWeight: '600' },
   addressRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   locationLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  mapIconButton: { marginLeft: 8, width: 28, height: 28, borderRadius: 8, flexShrink: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+  mapIconButton: { marginLeft: 10, width: 32, height: 32, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   address: { color: colors.ink, fontSize: 15, lineHeight: 21 }, muted: { color: colors.inkMuted, fontSize: 12, lineHeight: 18 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }, tag: { fontSize: 11, color: colors.inkMuted, backgroundColor: colors.surfaceMuted, paddingVertical: 5, paddingHorizontal: 8, borderRadius: radii.pill },
   noteButton: { paddingVertical: 6 }, note: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },

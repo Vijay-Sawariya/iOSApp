@@ -1,3 +1,4 @@
+import GoogleMapsIcon from '../components/GoogleMapsIcon';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Linking, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -61,10 +62,10 @@ function InventoryResultCard({ item, reload }: { item: Result; reload: () => voi
       <Text style={styles.tag}>{monthly ? String(record.book_month).slice(0, 7) : record.source_type === 'cold_calling' ? 'Cold Calling' : record.lead_type}</Text></View>
     <Text style={styles.cardTitle}>{identity} · {name || 'Inventory'}</Text>
     {!!record.phone && <PhoneNumbers phone={record.phone} />}
-    <TouchableOpacity style={styles.row} disabled={busy} onPress={() => {
+    <TouchableOpacity style={styles.addressRow} disabled={busy} onPress={() => {
       if (mapUrl) void Linking.openURL(mapUrl).catch(() => Alert.alert('Unable to open map'));
       else void capture();
-    }}><Ionicons name="location" size={18} color={hasMapUrl ? '#EA4335' : colors.primary} /><Text style={[styles.link, hasMapUrl && styles.savedLocation]}>{[record.address, record.location].filter(Boolean).join(', ') || 'Capture location'}</Text>{busy && <ActivityIndicator />}</TouchableOpacity>
+    }}><>{hasMapUrl ? <GoogleMapsIcon /> : <Ionicons name="location" size={18} color={colors.primary} />}</><Text style={[styles.link, hasMapUrl && styles.savedLocation]}>{[record.address, record.location].filter(Boolean).join(', ') || 'Capture location'}</Text>{busy && <ActivityIndicator />}</TouchableOpacity>
     <View style={styles.row}>{[record.area_size ? `${record.area_size} ${record.area_unit || 'YD'}` : '', record.floor, monthly ? record.configuration : record.bhk, monthly ? record.inventory_status : record.lead_status].filter(Boolean).map((value, i) => <Text key={i} style={styles.tag}>{value}</Text>)}</View>
     <Text style={styles.price}>{prices || (!monthly && budget ? `${budget} ${record.unit || 'CR'}` : 'Price not specified')}</Text>
     <View style={styles.row}><InventoryDirection value={record.building_facing || ''} onSave={building_facing => save({ building_facing })} /><ConstructionStage value={record.construction_stage || ''} onSave={construction_stage => save({ construction_stage })} /></View>
@@ -167,6 +168,7 @@ const styles = StyleSheet.create({
   list: { padding: 16 }, card: { backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: 16, marginBottom: 12, gap: 12 }, cardTitle: { fontSize: 17, fontWeight: '700', color: colors.ink, flexShrink: 1 },
   criteriaHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }, criteriaBody: { gap: 8 }, dropdownField: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, field: { width: '46%', flexGrow: 1, gap: 6 }, input: { padding: 12, minHeight: 44, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, color: colors.ink },
+  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   savedLocation: { color: '#EA4335' }, sourceBadge: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: radii.pill, fontSize: 12, fontWeight: '700' }, inventoryBadge: { backgroundColor: '#DBEAFE', color: '#1E40AF' }, monthlyBadge: { backgroundColor: '#EDE9FE', color: '#6D28D9' },
   muted: { color: colors.inkMuted, fontSize: 12 }, link: { color: colors.primary, fontWeight: '600', flexShrink: 1 }, tag: { padding: 6, backgroundColor: colors.surfaceMuted, borderRadius: radii.pill, color: colors.inkMuted, fontSize: 12 }, price: { color: '#047857', fontWeight: '600' }, action: { padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm }, primary: { backgroundColor: colors.primary }, overlay: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#0007' },
 });

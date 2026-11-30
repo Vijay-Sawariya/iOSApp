@@ -1,3 +1,4 @@
+import GoogleMapsIcon from '../../components/GoogleMapsIcon';
 import { ConstructionStage } from '../../components/ConstructionStage';
 import { InventoryDirection } from '../../components/InventoryDirection';
 import * as Location from 'expo-location';
@@ -1018,7 +1019,7 @@ export default function InventoryLeadsScreen() {
                     openMapUrl(item.Property_locationUrl!);
                   }}
                 >
-                  <Ionicons name="map" size={16} color="#FFFFFF" />
+                  <GoogleMapsIcon />
                 </TouchableOpacity>
               )}
             </View>
@@ -2649,14 +2650,12 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   mapIconButton: {
-    marginLeft: 8,
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    marginLeft: 10,
+    width: 32,
+    height: 32,
     flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.primary,
   },
   tagsRow: {
     flexDirection: 'row',
