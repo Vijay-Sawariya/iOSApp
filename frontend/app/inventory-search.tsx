@@ -20,7 +20,7 @@ import { confirmMapLocation } from '../utils/confirmMapLocation';
 import { getInventoryAmenities } from '../utils/inventory';
 
 type Result = { source: 'inventory' | 'monthly'; record: Lead & MonthlyEntry };
-const empty = { capture_filter: '', lead_type: '', address: '', min_area: '', max_area: '', floor: '', min_price: '', max_price: '' };
+const empty = { capture_filter: '', lead_type: 'sale', address: '', min_area: '', max_area: '', floor: '', min_price: '', max_price: '' };
 const amenityOptions = { park_facing: 'Park Facing', park_at_rear: 'Park at Rear', wide_road: 'Wide Road', peaceful_location: 'Peaceful Location', main_road: 'Main Road', corner: 'Corner', t_point: 'T-Point' };
 
 // Both sources deliberately use this one card and the same capture controls.
@@ -33,6 +33,7 @@ function InventoryResultCard({ item, reload }: { item: Result; reload: () => voi
   const leadId = monthly ? record.converted_lead_id || record.matching_lead_id : record.id;
   const identity = leadId ? `Lead #${leadId}` : `Entry #${record.id}`;
   const [busy, setBusy] = useState(false);
+  const [noteExpanded, setNoteExpanded] = useState(false);
   const [editingAmenities, setEditingAmenities] = useState(false);
   const [amenities, setAmenities] = useState<string[]>([]);
   const save = async (details: Record<string, string>) => {
@@ -70,6 +71,12 @@ function InventoryResultCard({ item, reload }: { item: Result; reload: () => voi
     <Text style={styles.price}>{prices || (!monthly && budget ? `${budget} ${record.unit || 'CR'}` : 'Price not specified')}</Text>
     <View style={styles.row}><InventoryDirection value={record.building_facing || ''} onSave={building_facing => save({ building_facing })} /><ConstructionStage value={record.construction_stage || ''} onSave={construction_stage => save({ construction_stage })} /></View>
     {!!labels.length && <Text style={styles.muted}>{labels.join(' • ')}</Text>}
+    {monthly && <View>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Original Book Note" accessibilityState={{ expanded: noteExpanded }} onPress={() => setNoteExpanded(previous => !previous)} style={styles.noteButton}>
+        <Text style={styles.muted}>{noteExpanded ? '▾' : '▸'} Original Book Note</Text>
+      </TouchableOpacity>
+      {noteExpanded && <Text style={styles.note}>{record.note}</Text>}
+    </View>}
     <View style={styles.row}>
       <TouchableOpacity style={styles.action} onPress={() => {
         setAmenities((record.required_amenities || '').split(',').filter(Boolean));
@@ -169,6 +176,7 @@ const styles = StyleSheet.create({
   criteriaHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }, criteriaBody: { gap: 8 }, dropdownField: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, field: { width: '46%', flexGrow: 1, gap: 6 }, input: { padding: 12, minHeight: 44, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, color: colors.ink },
   addressRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  noteButton: { minHeight: 44, justifyContent: 'center' }, note: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
   savedLocation: { color: '#EA4335' }, sourceBadge: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: radii.pill, fontSize: 12, fontWeight: '700' }, inventoryBadge: { backgroundColor: '#DBEAFE', color: '#1E40AF' }, monthlyBadge: { backgroundColor: '#EDE9FE', color: '#6D28D9' },
   muted: { color: colors.inkMuted, fontSize: 12 }, link: { color: colors.primary, fontWeight: '600', flexShrink: 1 }, tag: { padding: 6, backgroundColor: colors.surfaceMuted, borderRadius: radii.pill, color: colors.inkMuted, fontSize: 12 }, price: { color: '#047857', fontWeight: '600' }, action: { padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm }, primary: { backgroundColor: colors.primary }, overlay: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#0007' },
 });
