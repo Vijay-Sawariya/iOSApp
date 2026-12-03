@@ -131,6 +131,7 @@ export default function InventoryLeadsScreen() {
   const [budgetMax, setBudgetMax] = useState('');
   const [addressFilter, setAddressFilter] = useState('');
   const [phoneFilter, setPhoneFilter] = useState('');
+  const [leadIdFilter, setLeadIdFilter] = useState('');
   const [budgetSearch, setBudgetSearch] = useState(''); // Single budget field for +/- 10% search
   const [selectedStatTile, setSelectedStatTile] = useState<string>('total'); // 'total', 'sell', 'landlord', 'agent'
   const [matchingLead, setMatchingLead] = useState<Lead | null>(null);
@@ -333,8 +334,17 @@ export default function InventoryLeadsScreen() {
     budgetSrch: string = budgetSearch,
     client: any = selectedClient,
     preferredIds: number[] = preferredInventoryIds,
+    leadId: string = leadIdFilter,
   ) => {
     let filtered = [...data];
+    const requestedLeadId = leadId.trim();
+    if (requestedLeadId) {
+      const validList = /^[0-9]+(?:\s*,\s*[0-9]+)*$/.test(requestedLeadId);
+      const requestedIds = validList ? requestedLeadId.split(',').map(Number) : [];
+      const validIds = requestedIds.length > 0 && requestedIds.every(id => Number.isSafeInteger(id) && id > 0);
+      const leadIds = new Set(validIds ? requestedIds : []);
+      filtered = filtered.filter(lead => leadIds.has(Number(lead.id)));
+    }
 
     filtered = filtered.filter(lead => canShowInventory(lead, search, statuses, addrFilter));
 
@@ -498,7 +508,7 @@ export default function InventoryLeadsScreen() {
     // Category tiles keep newest-first ordering; only search/detail filters use address ordering.
     const searching = Boolean(search.trim() || locations.length || floors.length ||
       statuses.length || facings.length || type || aMin || aMax || bMin || bMax ||
-      addrFilter.trim() || phone.trim() || budgetSrch || client ||
+      addrFilter.trim() || phone.trim() || requestedLeadId || budgetSrch || client ||
       createdByFilter);
     setFilteredLeads(sortInventory(filtered, searching));
     setSelectedIds(previous => new Set([...previous].filter(id => filtered.some(lead => lead.id === id))));
@@ -506,7 +516,7 @@ export default function InventoryLeadsScreen() {
 
   React.useEffect(() => {
     applyCurrentFiltersRef.current(leads);
-  }, [createdByFilter]);
+  }, [createdByFilter, leadIdFilter]);
 
   applyCurrentFiltersRef.current = (data: Lead[]) => {
     applyFilters(
@@ -589,7 +599,7 @@ export default function InventoryLeadsScreen() {
            selectedStatuses.length > 0 || selectedFacings.length > 0 ||
            typeFilter !== '' || areaMin !== '' || areaMax !== '' ||
            budgetMin !== '' || budgetMax !== '' || addressFilter !== '' ||
-           phoneFilter !== '' || budgetSearch !== '' ||
+           phoneFilter !== '' || leadIdFilter !== '' || budgetSearch !== '' ||
            selectedStatTile !== 'total' || selectedClient !== null || createdByFilter !== null;
   };
 
@@ -606,13 +616,14 @@ export default function InventoryLeadsScreen() {
     setBudgetMax('');
     setAddressFilter('');
     setPhoneFilter('');
+    setLeadIdFilter('');
     setBudgetSearch('');
     setSearchQuery('');
     setSelectedStatTile('total');
     setSelectedClient(null);
     setClientSearch('');
     setPreferredInventoryIds([]);
-    applyFilters(leads, '', [], [], [], [], '', '', '', '', '', '', 'total', '', '', null, []);
+    applyFilters(leads, '', [], [], [], [], '', '', '', '', '', '', 'total', '', '', null, [], '');
   };
 
   const openMapUrl = (url: string) => {
@@ -1455,6 +1466,20 @@ export default function InventoryLeadsScreen() {
               {showFilters && (
                 <View style={styles.filterContainer}>
                   <View style={styles.filterSection}>
+                    <Text style={styles.filterLabel}>Lead IDs:</Text>
+                    <TextInput
+                      style={styles.compactInput}
+                      accessibilityLabel="Filter inventory by comma-separated lead IDs"
+                      placeholder="e.g. 1,2,4"
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="default"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      value={leadIdFilter}
+                      onChangeText={setLeadIdFilter}
+                    />
+                  </View>
+                  <View style={styles.filterSection}>
                     <Text style={styles.filterLabel}>Created by:</Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                       <TouchableOpacity
@@ -1586,6 +1611,7 @@ export default function InventoryLeadsScreen() {
                         {phoneFilter.length > 0 && (
                           <TouchableOpacity onPress={() => {
                             setPhoneFilter('');
+    setLeadIdFilter('');
                             handleApplyFilters();
                           }}>
                             <Ionicons name="close-circle" size={16} color="#9CA3AF" />
