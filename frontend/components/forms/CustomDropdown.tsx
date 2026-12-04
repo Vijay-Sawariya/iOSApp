@@ -16,6 +16,7 @@ interface CustomDropdownProps {
   onSelect: (value: string) => void;
   placeholder?: string;
   displayValue?: string;
+  getOptionLabel?: (value: string) => string;
   required?: boolean;
 }
 
@@ -26,11 +27,12 @@ export const CustomDropdown: React.FC<CustomDropdownProps> = ({
   onSelect,
   placeholder = "Select...",
   displayValue,
+  getOptionLabel = (option) => option,
   required = false,
 }) => {
   const [modalVisible, setModalVisible] = useState(false);
 
-  const displayText = displayValue || value || placeholder;
+  const displayText = displayValue || (value ? getOptionLabel(value) : placeholder);
   const hasValue = !!value;
 
   return (
@@ -75,7 +77,7 @@ export const CustomDropdown: React.FC<CustomDropdownProps> = ({
                   }}
                 >
                   <Text style={[styles.optionText, value === item && styles.optionTextSelected]}>
-                    {item}
+                    {getOptionLabel(item)}
                   </Text>
                   {value === item && (
                     <Ionicons name="checkmark" size={20} color="#3B82F6" />

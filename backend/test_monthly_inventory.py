@@ -30,6 +30,7 @@ class Database:
     def __init__(self):
         self.entry = dict(ENTRY)
         self.leads = []
+        self.builders = {}
         self.exclusions = []
         self.prices = []
         self.saved = None
@@ -105,8 +106,10 @@ class Database:
             self.result = {'size': len(self.pdf)}
         elif 'SUBSTRING' in query:
             self.result = {'chunk': self.pdf[args[0]-1:args[0]-1+args[1]]}
+        elif query.startswith('SELECT e.id,e.address'):
+            self.result = [] if self.entry['is_deleted'] else [dict(self.entry)]
         elif 'FROM builders' in query:
-            self.result = None
+            self.result = self.builders.get(args[0])
         else:
             raise AssertionError(query)
 
@@ -214,6 +217,32 @@ class MonthlyTests(unittest.TestCase):
             self.assertIsNone(self.db.entry['converted_lead_id'])
             # rollback replaces containers
             self.db.leads = []
+
+    def test_agent_inventory_conversion_preserves_owner_and_pricing(self):
+        self.db.builders[42] = {'id': 42, 'record_category': 'Agent'}
+        response = self.client.post('/api/monthly-inventory/10/convert', json=dict(PAYLOAD, lead_type='agent', builder_id=42))
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.db.leads[0]['lead_type'], 'agent')
+        self.assertEqual(self.db.leads[0]['builder_id'], 42)
+        self.assertEqual(len(self.db.prices), 2)
+
+    def test_agent_inventory_validates_owner_when_selected(self):
+        for owner in (None, {'id': 42, 'record_category': 'Builder'}):
+            self.db.builders[42] = owner
+            response = self.client.post('/api/monthly-inventory/10/convert', json=dict(PAYLOAD, lead_type='agent', builder_id=42))
+            self.assertEqual(response.status_code, 422, response.text)
+            self.assertFalse(self.db.leads)
+        response = self.client.post('/api/monthly-inventory/10/convert', json=dict(PAYLOAD, lead_type='agent'))
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.db.leads[0]['lead_type'], 'agent')
+        self.assertIsNone(self.db.leads[0].get('builder_id'))
+        self.assertEqual(len(self.db.prices), 2)
+
+    def test_agent_duplicate_identity_uses_phone_address_and_location(self):
+        agent = dict(PAYLOAD, lead_type='agent')
+        self.assertTrue(books.duplicates(agent, dict(agent, id=77)))
+        self.assertFalse(books.duplicates(agent, dict(agent, id=77, phone='9899999999')))
+        self.assertFalse(books.duplicates(agent, dict(agent, id=77, lead_type='seller')))
 
     def test_validation_does_not_create_inventory(self):
         for update in ({'phone': '123'}, {'location': ''}, {'lead_type': 'buyer'}, {'area_size': '-5'},

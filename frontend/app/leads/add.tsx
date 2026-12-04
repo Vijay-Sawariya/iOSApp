@@ -35,6 +35,7 @@ import {
   LEAD_TYPES,
   CLIENT_LEAD_TYPES,
   INVENTORY_LEAD_TYPES,
+  getLeadTypeLabel,
   LEAD_TEMPERATURES,
   CLIENT_STATUSES,
   INVENTORY_STATUSES,
@@ -58,6 +59,7 @@ interface Builder {
   builder_name: string;
   phone?: string;
   company_name?: string;
+  record_category?: string;
 }
 
 const POSSESSION_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -287,8 +289,8 @@ export default function AddLeadScreen() {
       Alert.alert('Error', 'Phone is required');
       return;
     }
-    if (leadType === 'agent' && !builderId) {
-      Alert.alert('Error', 'Please select an agent or builder for Agent Inventory');
+    if (leadType === 'agent' && builderId && !builders.some(owner => String(owner.id) === builderId && ['Agent', 'Builder cum Agent'].includes(owner.record_category || ''))) {
+      Alert.alert('Error', 'Please select an Agent or Builder cum Agent for Agent Inventory');
       return;
     }
 
@@ -424,21 +426,22 @@ export default function AddLeadScreen() {
           <CustomDropdown
             label="Lead Type"
             value={leadType}
-            options={params.monthlyEntryId ? ['seller', 'landlord', 'builder'] : isColdCallingForm ? [...LEAD_TYPES] : isClientForm ? [...CLIENT_LEAD_TYPES] : [...INVENTORY_LEAD_TYPES]}
+            options={params.monthlyEntryId ? [...INVENTORY_LEAD_TYPES] : isColdCallingForm ? [...LEAD_TYPES] : isClientForm ? [...CLIENT_LEAD_TYPES] : [...INVENTORY_LEAD_TYPES]}
             onSelect={setLeadType}
-            displayValue={leadType.charAt(0).toUpperCase() + leadType.slice(1)}
+            displayValue={getLeadTypeLabel(leadType)}
+            getOptionLabel={getLeadTypeLabel}
             required
           />
 
           {/* Builder Dropdown - Shows when builder type selected */}
-          {isBuilderType && builders.length > 0 && (
+          {(isBuilderType || leadType === 'agent') && (
             <BuilderDropdown
-              label="Select Builder"
+              label={leadType === 'agent' ? 'Select Agent (Optional)' : 'Select Builder'}
               selectedBuilderId={builderId}
-              builders={builders}
+              builders={leadType === 'agent' ? builders.filter(owner => ['Agent', 'Builder cum Agent'].includes(owner.record_category || '')) : builders}
               onSelect={handleBuilderSelect}
-              placeholder="Search and select builder..."
-              required
+              placeholder={leadType === 'agent' ? 'Search Agent / Builder cum Agent...' : 'Search and select builder...'}
+              required={leadType !== 'agent'}
             />
           )}
         </View>
@@ -752,7 +755,7 @@ export default function AddLeadScreen() {
           )}
 
           {/* Builder for Inventory leads only (non-builder lead types) */}
-          {isInventory && !isBuilderType && builders.length > 0 && (
+          {isInventory && !isBuilderType && leadType !== 'agent' && builders.length > 0 && (
             <BuilderDropdown
               label="Builder (Optional)"
               selectedBuilderId={builderId}

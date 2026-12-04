@@ -10,6 +10,8 @@ export type LeadType = typeof LEAD_TYPES[number];
 export const CLIENT_LEAD_TYPES = ['buyer', 'tenant'] as const;
 // Inventory-specific lead types (for Inventory Add/Edit forms)
 export const INVENTORY_LEAD_TYPES = ['builder', 'seller', 'landlord', 'agent'] as const;
+export const getLeadTypeLabel = (type: string): string => type === 'agent'
+  ? 'Agent Inventory' : type.charAt(0).toUpperCase() + type.slice(1);
 
 export const LEAD_TEMPERATURES = ['Hot', 'Warm', 'Cold'] as const;
 export type LeadTemperature = typeof LEAD_TEMPERATURES[number];
