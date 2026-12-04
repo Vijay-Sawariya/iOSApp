@@ -20,7 +20,7 @@ import { confirmMapLocation } from '../utils/confirmMapLocation';
 import { getInventoryAmenities } from '../utils/inventory';
 
 type Result = { source: 'inventory' | 'monthly'; record: Lead & MonthlyEntry };
-const empty = { capture_filter: '', lead_type: 'sale', address: '', min_area: '', max_area: '', floor: '', min_price: '', max_price: '' };
+const empty = { inventory_status: '', capture_filter: '', lead_type: 'sale', address: '', min_area: '', max_area: '', floor: '', min_price: '', max_price: '' };
 const amenityOptions = { park_facing: 'Park Facing', park_at_rear: 'Park at Rear', wide_road: 'Wide Road', peaceful_location: 'Peaceful Location', main_road: 'Main Road', corner: 'Corner', t_point: 'T-Point' };
 
 // Both sources deliberately use this one card and the same capture controls.
@@ -153,6 +153,9 @@ export default function InventorySearchScreen() {
         {Object.entries({ address: 'Address', min_area: 'Minimum area (sq yd)', max_area: 'Maximum area (sq yd)', floor: 'Floor', min_price: 'Minimum price (₹)', max_price: 'Maximum price (₹)' }).map(([key, label]) => <View key={key} style={styles.field}><Text style={styles.muted}>{label}</Text><TextInput accessibilityLabel={label} placeholder={label} style={styles.input} value={criteria[key as keyof typeof empty]} keyboardType={key.startsWith('min_') || key.startsWith('max_') ? 'decimal-pad' : 'default'} onChangeText={value => setCriteria(previous => ({ ...previous, [key]: value }))} onSubmitEditing={search} returnKeyType="search" /></View>)}
       </View><View style={styles.grid}><View style={styles.dropdownField}><CustomDropdown label="Lead type" value={criteria.lead_type === 'sale' ? 'Sale' : criteria.lead_type === 'rent' ? 'Rent' : 'All'}
         options={['All', 'Sale', 'Rent']} onSelect={value => setCriteria(previous => ({ ...previous, lead_type: value === 'All' ? '' : value.toLowerCase() }))} /></View>
+      <View style={styles.dropdownField}><CustomDropdown label="Inventory status" value={criteria.inventory_status === 'sold' ? 'Sold' : criteria.inventory_status === 'already rented' ? 'Already rented' : 'Available inventory'}
+        options={['Available inventory', 'Sold', 'Already rented']}
+        onSelect={value => setCriteria(previous => ({ ...previous, inventory_status: value === 'Available inventory' ? '' : value.toLowerCase() }))} /></View>
       <View style={styles.dropdownField}><CustomDropdown label="Capture status" value={criteria.capture_filter === 'location_missing' ? 'Location is not captured' : criteria.capture_filter === 'direction_missing' ? 'Direction is not captured' : 'All'}
         displayValue={criteria.capture_filter === 'location_missing' ? 'Missing location' : criteria.capture_filter === 'direction_missing' ? 'Missing direction' : 'All'}
         options={['All', 'Location is not captured', 'Direction is not captured']}
