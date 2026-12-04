@@ -1,3 +1,4 @@
+import InventorySourceBadge, { isAgentInventory, agentInventoryAccent } from './InventorySourceBadge';
 import { useSharedDropdowns } from '../services/sharedDropdowns';
 import { filterScrollProps, useFilterPanel } from '../hooks/useFilterPanel';
 import { recipientFiltersFromLead } from '../services/inventoryRecipientMatching';
@@ -555,6 +556,7 @@ export default function MatchingLeadsModal({ visible, lead, mode, onClose, onSav
 
     const cardStyle = [
       styles.matchCard,
+      isAgentInventory(item.lead_type) && agentInventoryAccent,
       checked && styles.matchCardSelected,
       isTablet && styles.matchCardTablet
     ];
@@ -570,9 +572,10 @@ export default function MatchingLeadsModal({ visible, lead, mode, onClose, onSav
             {checked && <Ionicons name="checkmark" size={16} color="#FFFFFF" />}
           </View>
           <View style={styles.matchTitleWrap}>
+            <InventorySourceBadge leadType={item.lead_type} />
             <Text style={styles.matchName}>{toText(item.name) || `Lead ${item.id}`}</Text>
             <Text style={styles.matchMeta}>
-              {[item.lead_type, item.created_by_name ? `Gen By ${item.created_by_name}` : null].filter(Boolean).join(' • ')}
+              {[isAgentInventory(item.lead_type) ? null : item.lead_type, item.created_by_name ? `Gen By ${item.created_by_name}` : null].filter(Boolean).join(' • ')}
             </Text>
           </View>
           <TouchableOpacity

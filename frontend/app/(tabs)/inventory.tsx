@@ -1,3 +1,4 @@
+import InventorySourceBadge, { isAgentInventory, agentInventoryAccent } from '../../components/InventorySourceBadge';
 import SavedMapAddress from '../../components/SavedMapAddress';
 import { ConstructionStage } from '../../components/ConstructionStage';
 import { InventoryDirection } from '../../components/InventoryDirection';
@@ -880,7 +881,7 @@ export default function InventoryLeadsScreen() {
       case 'seller': return 'Sell';
       case 'landlord': return 'Rent';
       case 'builder': return 'Builder';
-      case 'agent': return 'Agent';
+      case 'agent': return 'Agent Inventory';
       default: return type || 'N/A';
     }
   };
@@ -914,7 +915,7 @@ export default function InventoryLeadsScreen() {
       : 'WhatsApp not sent';
 
     return (
-      <View style={styles.leadCard}>
+      <View style={[styles.leadCard, isAgentInventory(item.lead_type) && agentInventoryAccent]}>
         {/* Aging & Temperature Banner */}
         <View style={styles.agingBanner}>
           <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: selectedIds.has(item.id) }} accessibilityLabel={`Select inventory ${item.id}`} style={styles.selectionCheckbox} onPress={() => setSelectedIds(previous => {
@@ -951,6 +952,7 @@ export default function InventoryLeadsScreen() {
           onPress={() => router.push(`/leads/${item.id}`)}
           activeOpacity={0.7}
         >
+          <InventorySourceBadge leadType={item.lead_type} />
           <MonthlyBookBadge book={monthlyBookPresence?.[item.id]} />
           {/* Name and Type Badge Row */}
           <View style={styles.cardHeader}>
@@ -961,11 +963,11 @@ export default function InventoryLeadsScreen() {
               )}
             </View>
             <View style={styles.typeBadgeContainer}>
-              <View style={[styles.typeBadge, { backgroundColor: typeColor.bg }]}>
+              {!isAgentInventory(item.lead_type) && <View style={[styles.typeBadge, { backgroundColor: typeColor.bg }] }>
                 <Text style={[styles.typeBadgeText, { color: typeColor.text }]}>
                   {getLeadTypeDisplay(item.lead_type)}
                 </Text>
-              </View>
+              </View>}
               {isHot && <View style={styles.hotDot} />}
             </View>
           </View>
@@ -1427,7 +1429,7 @@ export default function InventoryLeadsScreen() {
                   onPress={() => handleStatTileClick('agent')}
                 >
                   <Text style={[styles.statNumber, selectedStatTile === 'agent' && styles.statNumberActive]}>{stats.agents}</Text>
-                  <Text style={[styles.statLabel, selectedStatTile === 'agent' && styles.statLabelActive]}>Agent</Text>
+                  <Text style={[styles.statLabel, selectedStatTile === 'agent' && styles.statLabelActive]}>Agent Inventory</Text>
                 </TouchableOpacity>
               </View>
 

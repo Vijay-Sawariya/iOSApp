@@ -1,3 +1,4 @@
+import InventorySourceBadge, { isAgentInventory, agentInventoryAccent } from '../components/InventorySourceBadge';
 import GoogleMapsIcon from '../components/GoogleMapsIcon';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Linking, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -58,7 +59,8 @@ function InventoryResultCard({ item, reload }: { item: Result; reload: () => voi
   const budget = record.budget_max || record.budget_min;
   const labels = getInventoryAmenities(record);
   const openLead = () => router.push(`/leads/${monthly ? (record.converted_lead_id || record.matching_lead_id) : record.id}` as any);
-  return <View style={styles.card}>
+  return <View style={[styles.card, !monthly && isAgentInventory(record.lead_type) && agentInventoryAccent]}>
+    {!monthly && <InventorySourceBadge leadType={record.lead_type} />}
     <View style={styles.row}><Text style={[styles.sourceBadge, monthly ? styles.monthlyBadge : styles.inventoryBadge]}>{monthly ? 'Monthly Book Inventory' : 'Inventory'}</Text>
       <Text style={styles.tag}>{monthly ? String(record.book_month).slice(0, 7) : record.source_type === 'cold_calling' ? 'Cold Calling' : record.lead_type}</Text></View>
     <Text style={styles.cardTitle}>{identity} · {name || 'Inventory'}</Text>

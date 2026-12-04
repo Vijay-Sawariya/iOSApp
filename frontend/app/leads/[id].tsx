@@ -1,3 +1,4 @@
+import InventorySourceBadge, { isAgentInventory } from '../../components/InventorySourceBadge';
 import SavedMapAddress from '../../components/SavedMapAddress';
 import GoogleMapsIcon from '../../components/GoogleMapsIcon';
 import { loadInventoryEditPricing } from '../../utils/inventoryEditPricing';
@@ -636,6 +637,7 @@ export default function LeadDetailScreen() {
   const getTypeLabel = (type: any): string => {
     if (!type) return 'Unknown';
     const str = safeStr(type);
+    if (str.trim().toLowerCase() === 'agent') return 'Agent Inventory';
     return str.charAt(0).toUpperCase() + str.slice(1);
   };
 
@@ -826,11 +828,12 @@ export default function LeadDetailScreen() {
       <View style={styles.headerCard}>
         <View style={styles.headerRow}>
           <View style={styles.headerLeft}>
+            <InventorySourceBadge leadType={lead.lead_type} />
             <Text style={styles.leadName}>{safeStr(lead.name) || 'Unknown'}</Text>
             <View style={styles.badges}>
-              <View style={styles.typeBadge}>
+              {!isAgentInventory(lead.lead_type) && <View style={styles.typeBadge}>
                 <Text style={styles.typeBadgeText}>{getTypeLabel(lead.lead_type)}</Text>
-              </View>
+              </View>}
               {lead.lead_temperature ? (
                 <View style={styles.temperatureBadge}>
                   <Text style={styles.temperatureText}>{safeStr(lead.lead_temperature)}</Text>
@@ -1145,9 +1148,10 @@ export default function LeadDetailScreen() {
                   {isSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
                 </View>
                 <View style={styles.matchedPropertyNameContainer}>
+                  <InventorySourceBadge leadType={prop.property_type} />
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}>
                     <Text style={styles.matchedPropertyName}>{safeStr(prop.property_name)}</Text>
-                    <Text style={styles.matchedPropertyType}>{getTypeLabel(prop.property_type)}</Text>
+                    {!isAgentInventory(prop.property_type) && <Text style={styles.matchedPropertyType}>{getTypeLabel(prop.property_type)}</Text>}
                   </View>
                   <Text style={{ fontSize: 11, color: '#94A3B8', marginTop: 3 }}>Lead ID: #{prop.property_id || prop.id}</Text>
                 </View>
