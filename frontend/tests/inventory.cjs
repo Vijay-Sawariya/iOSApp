@@ -17,13 +17,13 @@ test('special amenities merge legacy flags and saved selections without duplicat
     required_amenities: 'park_facing, Wide Road, park_at_rear, Roof Garden' };
   assert.deepEqual(Array.from(getInventoryAmenities(property)), ['Park Facing', 'Wide Road', 'Park at Rear', 'Roof Garden']);
   for (const internal of [false, true]) {
-    assert.ok(formatInventoryCopy(property, 1, internal).includes('Special Amenities: Park Facing, Wide Road, Park at Rear, Roof Garden'));
+    assert.ok(formatInventoryCopy(property, 1, internal).includes('Special Specification: Park Facing | Wide Road | Park at Rear | Roof Garden'));
   }
-  assert.ok(!formatInventoryCopy(lead).includes('Special Amenities:'));
+  assert.ok(!formatInventoryCopy(lead).includes('Special Specification:'));
 });
 test('copy matches the requested format exactly', () => {
-  assert.equal(formatInventoryCopy(lead), 'Property Ref Id: 01-1587 - 325 Sq. Yds. At Defence Colony\nLocation: Defence Colony\nSize: 325 Sq. Yds.\nConfiguration: Kothi | — 5+ Bedrooms\nParking: 4 Cars\nKothi: ₹10 Lac Negotiable');
-  assert.ok(formatInventoryCopy(lead, 2).startsWith('Property Ref Id: 02-1587 -'));
+  assert.equal(formatInventoryCopy(lead), 'Property RefId: 01-1587) 325 Sq. Yds. At Defence Colony\nLocation: Defence Colony\nSize: 325 Sq. Yds.\nConfiguration: Kothi | — 5+ Bedrooms\nParking: 4 Cars\nKothi: ₹10 Lac Negotiable');
+  assert.ok(formatInventoryCopy(lead, 2).startsWith('Property RefId: 02-1587)'));
   assert.ok(!formatInventoryCopy(lead).includes('D-201'));
 });
 test('closed inventory is shown only for an explicit status', () => {
@@ -46,12 +46,22 @@ test('copy handles multiple prices and missing optional fields', () => {
   assert.ok(formatInventoryCopy({ id: 2 }).includes('Ask: On Request Negotiable'));
 });
 
-test('internal copy includes address and locality only in its reference line', () => {
-  const shared = formatInventoryCopy(lead);
-  const internal = formatInventoryCopy(lead, 1, true);
-  assert.equal(internal.split('\n')[0], 'Property Ref Id: 01-1587 - D-201, Defence Colony | 325 Sq. Yds. At Defence Colony');
-  assert.equal(internal.slice(internal.indexOf('\n')), shared.slice(shared.indexOf('\n')));
-  assert.ok(!formatInventoryCopy({ ...lead, address: null }, 1, true).includes('null'));
+test('internal copy includes address while client copy removes address and developer', () => {
+  const internal = formatInventoryCopy({ ...lead, builder_name: 'Developer Name' }, 1, true);
+  assert.equal(internal.split('\n')[0], 'Property RefId: 01-1587) D-201  325 Sq. Yds. At Defence Colony');
+  assert.ok(internal.includes('Address: D-201\nLocation: Defence Colony'));
+  assert.ok(internal.includes('Developer: Developer Name'));
+  const client = formatInventoryCopy({ ...lead, builder_name: 'Developer Name', notes: 'Secret D-201' });
+  assert.ok(!client.includes('Developer Name'));
+  assert.ok(!client.includes('D-201'));
+  assert.equal(formatInventoryCopy({ ...lead, builder_name: 'Developer Name', can_view_sensitive: false }, 1, true), formatInventoryCopy(lead));
+});
+
+test('web and iOS share the exact internal/client inventory contract', () => {
+  const sample = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/inventory-copy.json'), 'utf8'));
+  assert.equal(formatInventoryCopy(sample.lead, 1, false), sample.client);
+  assert.equal(formatInventoryCopy(sample.lead, 1, true), sample.internal);
+  assert.equal(formatInventoryCopy({ ...sample.lead, is_private_masked: true }, 1, true), sample.client);
 });
 
 const { formatInventoryPricing, getInventoryPrices } = load(path.join(__dirname, '../constants/leadOptions.ts'));

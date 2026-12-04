@@ -817,7 +817,7 @@ export default function InventoryLeadsScreen() {
 
   const handleCopyPropertyInfo = async (lead: Lead) => {
     try {
-      await Clipboard.setStringAsync(formatInventoryCopy({ ...lead, address: canViewLeadContacts(lead, user?.id) ? lead.address : null }, 1, true));
+      await Clipboard.setStringAsync(formatInventoryCopy({ ...lead, address: canViewLeadContacts(lead, user?.id) ? lead.address : null, can_view_sensitive: canViewLeadContacts(lead, user?.id) }, 1, true));
       Alert.alert('Copied', 'Inventory details copied.');
     } catch (error: any) {
       console.error('Copy property info error:', error);
@@ -1392,7 +1392,7 @@ export default function InventoryLeadsScreen() {
                 <TouchableOpacity accessibilityRole="button" disabled={!filteredLeads.some(lead => selectedIds.has(lead.id))} style={{ padding: 12, backgroundColor: '#E0E7FF', borderRadius: 10 }} onPress={async () => {
                   const selected = filteredLeads.filter(lead => selectedIds.has(lead.id));
                   try {
-                    await Clipboard.setStringAsync(selected.map((lead, index) => formatInventoryCopy({ ...lead, address: canViewLeadContacts(lead, user?.id) ? lead.address : null }, index + 1, true)).join('\n\n'));
+                    await Clipboard.setStringAsync(selected.map((lead, index) => formatInventoryCopy({ ...lead, address: canViewLeadContacts(lead, user?.id) ? lead.address : null, can_view_sensitive: canViewLeadContacts(lead, user?.id) }, index + 1, true)).join('\n\n'));
                     Alert.alert('Copied', `${selected.length} inventories copied.`);
                   } catch {
                     Alert.alert('Copy Failed', 'Could not copy inventory details. Please try again.');

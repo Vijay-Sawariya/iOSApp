@@ -26,6 +26,8 @@ const amenityLabels = {
   peaceful_location: 'Peaceful Location', main_road: 'Main Road', corner: 'Corner',
   park: 'Park', gated_community: 'Gated Community', sample_flat: 'Sample Flat',
   t_point: 'T-Point', parking: 'Parking', lift: 'Lift', stilt: 'Stilt',
+  swimming_pool: 'Swimming Pool', adjunct_park: 'Adjunct Park', home_theatre: 'Home Theatre',
+  exclusive_parking_gate: 'Exclusive Parking Gate', exclusive_lift_for_floor: 'Exclusive Lift for the Floor',
 } as const;
 
 export const getInventoryAmenities = (lead: Lead): string[] => {
@@ -41,35 +43,49 @@ export const getInventoryAmenities = (lead: Lead): string[] => {
     if (!name) continue;
     const known = Object.entries(amenityLabels).find(([key, label]) =>
       normalizeSearchText(key) === normalizeSearchText(name) || normalizeSearchText(label) === normalizeSearchText(name));
-    add(known ? known[1] : name.replace(/_/g, ' '));
+    add(known ? known[1] : name.replace(/_/g, ' ').toLowerCase().replace(/\b[a-z]/g, letter => letter.toUpperCase()));
   }
   return Array.from(labels.values());
 };
 
 export const formatInventoryCopy = (lead: Lead, index = 1, internal = false): string => {
-  const areaLabel = ({ YD: 'Sq. Yds.', SQFT: 'Sq. Ft.', SQM: 'Sq. M.', ACRE: 'Acres' } as Record<string, string>)[lead.area_unit || 'YD'] || lead.area_unit;
-  const size = `${lead.area_size ? amount(lead.area_size) : 'NA'} ${areaLabel}`;
-  const location = lead.location?.trim() || 'NA';
-  const floor = (lead.floor || lead.property_type || '').split(/[,|]/).filter(Boolean).map(floorLabel).join(' | ');
+  internal = internal && !lead.is_private_masked && lead.can_view_sensitive !== false;
+  const areaUnit = (lead.area_unit || 'YD').trim().toUpperCase() || 'YD';
+  const areaLabel = ({ YD: 'Sq. Yds.', SQFT: 'Sq. Ft.', SQM: 'Sq. M.', ACRE: 'Acres' } as Record<string, string>)[areaUnit] || areaUnit;
+  const size = `${lead.area_size != null && String(lead.area_size).trim() !== '' ? amount(lead.area_size) : 'NA'} ${areaLabel}`;
+  const location = lead.location?.trim() || '';
+  const address = internal ? lead.address?.trim() || '' : '';
+  const rawStatus = (lead.lead_status || '').trim();
+  const status = ({ UC: 'Under Construction', 'UNDER CONSTRUCTION': 'Under Construction', RTM: 'Ready to Move', NC: 'Near Completion' } as Record<string, string>)[rawStatus.toUpperCase()] || rawStatus;
+  const floor = (lead.floor || '').split(/[,|]/).map(f => f.trim()).filter(Boolean).map(floorLabel).join(' | ');
   const bedrooms = (lead.bhk || '').split(/[,|]/).map(value => {
-    const match = value.trim().match(/^(\d+)(\+?)\s*(?:BHK)?$/i);
+    const match = value.trim().match(/^(\d+)(\+?)\s*(?:BHK|BR|BEDROOMS?)?$/i);
     return match ? `${match[1]}${match[2]} ${match[1] === '1' && !match[2] ? 'Bedroom' : 'Bedrooms'}` : value.trim();
   }).filter(Boolean).join(' | ');
   const unitValue = (lead.unit || '').trim().toUpperCase();
   const unit = ['CR', 'CRORE', 'CRORES'].includes(unitValue) ? 'Cr' : ['L', 'LAC', 'LAKH', 'LAKHS'].includes(unitValue) ? 'Lac' : ['K', 'TH', 'THOUSAND'].includes(unitValue) ? 'Th' : unitValue;
   const price = (value: string | number) => `₹${amount(value)}${unit ? ` ${unit}` : ''} Negotiable`;
-  const prices = (lead.floor_pricing || []).filter(p => Number.isFinite(Number(p.floor_amount)) && Number(p.floor_amount) > 0).map(p => `${floorLabel(p.floor_label)}: ${price(p.floor_amount)}`);
+  const floorOrder = ['BMT','BMT+GF','GF','UGF','FF','SF','TF','TF+TERR','TERR'];
+  const prices = (lead.floor_pricing || []).filter(p => Number.isFinite(Number(p.floor_amount)) && Number(p.floor_amount) > 0).sort((a, b) => {
+    const left = a.floor_label.replace(/\s/g, '').toUpperCase(), right = b.floor_label.replace(/\s/g, '').toUpperCase();
+    const rank = (floor: string) => floorOrder.includes(floor) ? floorOrder.indexOf(floor) : 99;
+    return rank(left) - rank(right) || (left < right ? -1 : left > right ? 1 : 0);
+  }).map(p => `${floorLabel(p.floor_label)}: ${price(p.floor_amount)}`);
   if (!prices.length) {
     const budget = getInventoryAskingPrice(lead);
     prices.push(`Ask: ${budget != null ? price(budget) : 'On Request Negotiable'}`);
   }
+  const amenities = getInventoryAmenities(lead);
   return [
-    `Property Ref Id: ${String(index).padStart(2, '0')}-${lead.id} - ${internal ? `${[lead.address?.trim(), lead.location?.trim()].filter(Boolean).join(', ') || 'NA'} | ` : ''}${size} At ${location}`,
-    `Location: ${location}`,
+    `Property RefId: ${String(index).padStart(2, '0')}${lead.id > 0 ? `-${lead.id}` : ''}) ${address ? `${address}  ` : ''}${size}${status ? ` | ${status}` : ''}${location ? ` At ${location}` : ''}`,
+    internal ? `Address: ${address || 'NA'}` : null,
+    `Location: ${location || 'NA'}`,
     `Size: ${size}`,
     (floor || bedrooms) ? `Configuration: ${floor || 'NA'}${bedrooms ? ` | — ${bedrooms}` : ''}` : null,
-    lead.car_parking_number != null ? `Parking: ${lead.car_parking_number} ${Number(lead.car_parking_number) === 1 ? 'Car' : 'Cars'}` : null,
-    getInventoryAmenities(lead).length ? `Special Amenities: ${getInventoryAmenities(lead).join(', ')}` : null,
+    internal && lead.builder_name?.trim() ? `Developer: ${lead.builder_name.trim()}` : null,
+    lead.car_parking_number != null && String(lead.car_parking_number).trim() !== '' ? `Parking: ${lead.car_parking_number} ${Number(lead.car_parking_number) === 1 ? 'Car' : 'Cars'}` : null,
+    status ? `Status: ${status.charAt(0).toUpperCase() + status.slice(1).toLowerCase()}` : null,
+    amenities.length ? `Special Specification: ${amenities.join(' | ')}` : null,
     ...prices,
   ].filter(Boolean).join('\n');
 };

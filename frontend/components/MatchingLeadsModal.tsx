@@ -2,7 +2,7 @@ import InventorySourceBadge, { isAgentInventory, agentInventoryAccent } from './
 import { useSharedDropdowns } from '../services/sharedDropdowns';
 import { filterScrollProps, useFilterPanel } from '../hooks/useFilterPanel';
 import { recipientFiltersFromLead } from '../services/inventoryRecipientMatching';
-import { getInventoryAmenities, isUnavailableInventory } from '../utils/inventory';
+import { getInventoryAmenities, isUnavailableInventory, formatInventoryCopy } from '../utils/inventory';
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import {
   ActivityIndicator,
@@ -181,134 +181,10 @@ const makeCall = (phone: string) => {
 };
 
 // Compose WhatsApp message for single inventory with leadId
-const composeInventoryWhatsappMessage = (data: any) => {
-  const currentHour = new Date().getHours();
-  const greeting = currentHour >= 17 ? 'Good Evening' : (currentHour >= 12 ? 'Good Afternoon' : 'Good Morning');
-
-  let msg = `*Hi Sir, ${greeting}*\n\n`;
-  msg += 'I\'m sharing a premium residence with you that might be of interest. This home offers good privacy, elegant design, and is in a prime neighbourhood.\n\n';
-
-  msg += `*Property 1 - (${data.id}):*\n`;
-
-  // Location with block name (e.g., "A Block, Saket")
-  const locationWithBlock = formatLocationWithBlock(data.address, data.location);
-  msg += `📍 Location: ${locationWithBlock || data.location || ''}\n`;
-
-  msg += `📐 Plot Area: ${data.area_size || ''} sq. yds\n`;
-
-  if (data.building_facing) {
-    msg += `🧭 Plot Facing: ${data.building_facing}\n`;
-  }
-
-  msg += `🏠 Floor: ${data.floor || ''} | BHK: ${data.bhk || ''} | Parking: ${data.car_parking_number || '0'}\n`;
-  msg += `📋 Status: ${data.lead_status || ''}\n`;
-
-  if (data.possession_on && data.possession_on !== '0000-00-00') {
-    msg += `📅 Possession On: ${formatDate(data.possession_on)}\n`;
-  }
-
-  if (data.property_age) {
-    msg += `🏗️ Property Age: ${data.property_age} years\n`;
-  }
-
-  if (data.notes) {
-    msg += `✨ Special Features: ${data.notes}\n`;
-  }
-
-  if (data.floor_pricing && data.floor_pricing.length > 0) {
-    msg += `💰 Floor-wise Pricing:\n`;
-    data.floor_pricing.forEach((fp: any) => {
-      const floorLabel = fp.floor_label || fp.floor || '';
-      const floorAmount = fp.floor_amount || fp.price || '';
-      msg += `   • ${floorLabel}: ₹${floorAmount} ${data.unit || 'CR'}\n`;
-    });
-    msg += `(All prices are negotiable)\n\n`;
-  } else if (data.budget_max) {
-    msg += `💰 Asking Price: ${data.budget_max} ${formatUnit(data.unit)} (Negotiable)\n\n`;
-  }
-
-  msg += '*Would be happy to arrange a site visit at your convenience. Please let me know a suitable day and time.*';
-  return msg;
-};
-
-// Compose message for multiple inventories with leadId
-const composeMultipleInventoriesMessage = (inventories: any[]) => {
-  const currentHour = new Date().getHours();
-  const greeting = currentHour >= 17 ? 'Good Evening' : (currentHour >= 12 ? 'Good Afternoon' : 'Good Morning');
-
-  let msg = `*Hi Sir, ${greeting}*\n\n`;
-  msg += `I'm sharing ${inventories.length} premium residences with you that might be of interest.\n\n`;
-
-  inventories.forEach((data, index) => {
-    msg += `*Property ${index + 1} - (${data.id}):*\n`;
-
-    // Location with block name (e.g., "A Block, Saket")
-    const locationWithBlock = formatLocationWithBlock(data.address, data.location);
-    msg += `📍 Location: ${locationWithBlock || data.location || ''}\n`;
-
-    msg += `📐 Plot Area: ${data.area_size || ''} sq. yds\n`;
-    msg += `🏠 Floor: ${data.floor || ''} | BHK: ${data.bhk || ''}\n`;
-    msg += `📋 Status: ${data.lead_status || ''}\n`;
-
-    if (data.floor_pricing && data.floor_pricing.length > 0) {
-      msg += `💰 Pricing: `;
-      const prices = data.floor_pricing.map((fp: any) => {
-        const floorLabel = fp.floor_label || fp.floor || '';
-        const floorAmount = fp.floor_amount || fp.price || '';
-        return `${floorLabel}: ₹${floorAmount}`;
-      }).join(' | ');
-      msg += `${prices} ${data.unit || 'CR'}\n`;
-    } else if (data.budget_max) {
-      msg += `💰 Price: ${data.budget_max} ${formatUnit(data.unit)}\n`;
-    }
-    msg += `\n`;
-  });
-
-  msg += '*Would be happy to arrange site visits at your convenience.*';
-  return msg;
-};
-
-// Compose INTERNAL message for multiple inventories (full address, no masking, no greeting)
-const composeInternalInventoriesMessage = (inventories: any[]) => {
-  let msg = `*Internal Sharing - ${inventories.length} Properties*\n\n`;
-
-  inventories.forEach((data, index) => {
-    msg += `*Property ${index + 1} - (${data.id}):*\n`;
-
-    // Full address with location (no masking)
-    const fullLocation = formatLocationFull(data.address, data.location);
-    msg += `📍 Address: ${fullLocation || data.location || ''}\n`;
-
-    msg += `📞 Phone: ${data.phone || 'N/A'}\n`;
-    msg += `📐 Plot Area: ${data.area_size || ''} sq. yds\n`;
-
-    if (data.building_facing) {
-      msg += `🧭 Facing: ${data.building_facing}\n`;
-    }
-
-    msg += `🏠 Floor: ${data.floor || ''} | BHK: ${data.bhk || ''} | Parking: ${data.car_parking_number || '0'}\n`;
-    msg += `📋 Status: ${data.lead_status || ''}\n`;
-
-    if (data.floor_pricing && data.floor_pricing.length > 0) {
-      msg += `💰 Pricing:\n`;
-      data.floor_pricing.forEach((fp: any) => {
-        const floorLabel = fp.floor_label || fp.floor || '';
-        const floorAmount = fp.floor_amount || fp.price || '';
-        msg += `   • ${floorLabel}: ₹${floorAmount} ${data.unit || 'CR'}\n`;
-      });
-    } else if (data.budget_max) {
-      msg += `💰 Price: ${data.budget_max} ${formatUnit(data.unit)}\n`;
-    }
-
-    if (data.notes) {
-      msg += `📝 Notes: ${data.notes}\n`;
-    }
-
-    msg += `\n`;
-  });
-
-  return msg;
-};
+// All client and internal inventory sharing uses the common copy contract.
+const composeInventoryWhatsappMessage = (data: any) => formatInventoryCopy(data, 1, false);
+const composeMultipleInventoriesMessage = (inventories: any[]) => inventories.map((data, index) => formatInventoryCopy(data, index + 1, false)).join('\n\n');
+const composeInternalInventoriesMessage = (inventories: any[]) => inventories.map((data, index) => formatInventoryCopy(data, index + 1, true)).join('\n\n');
 
 const defaultFiltersFromLead = (lead: any, mode: MatchMode = 'inventory') => {
   if (mode === 'clients') return recipientFiltersFromLead(lead);

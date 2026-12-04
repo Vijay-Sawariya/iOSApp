@@ -217,6 +217,8 @@ export interface Lead {
   assigned_to_name?: string | null;
   assignment_can_view_private?: boolean;
   can_view_sensitive?: boolean;
+  is_private_masked?: boolean;
+  builder_name?: string | null;
   detail_access_status?: 'pending' | 'approved' | 'declined' | null;
   created_by_name?: string | null;
   Property_locationUrl?: string | null;

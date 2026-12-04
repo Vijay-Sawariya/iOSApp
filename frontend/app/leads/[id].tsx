@@ -1,3 +1,4 @@
+import { formatInventoryCopy } from '../../utils/inventory';
 import InventorySourceBadge, { isAgentInventory } from '../../components/InventorySourceBadge';
 import SavedMapAddress from '../../components/SavedMapAddress';
 import GoogleMapsIcon from '../../components/GoogleMapsIcon';
@@ -516,6 +517,14 @@ export default function LeadDetailScreen() {
     // Check if user can view sensitive data for this lead
     const userCanViewData = canViewLeadContacts(lead, user?.id);
     
+    if (isInventoryLead()) {
+      try {
+        await Clipboard.setStringAsync(formatInventoryCopy({ ...lead, can_view_sensitive: userCanViewData }, 1, true));
+        Alert.alert('Copied!', 'Inventory details copied to clipboard');
+      } catch { Alert.alert('Error', 'Failed to copy details'); }
+      return;
+    }
+
     const unit = formatUnit(lead.unit).toUpperCase();
     let details = '';
     
@@ -770,6 +779,17 @@ export default function LeadDetailScreen() {
         lead_status: p.property_status,
         floor_pricing: p.floor_pricing,
         unit: p.property_unit,
+        budget_min: p.property_budget_min,
+        budget_max: p.property_budget_max,
+        area_unit: p.property_area_unit,
+        car_parking_number: p.property_parking,
+        required_amenities: p.property_amenities,
+        park_facing: p.property_park_facing,
+        park_at_rear: p.property_park_at_rear,
+        wide_road: p.property_wide_road,
+        main_road: p.property_main_road,
+        peaceful_location: p.property_peaceful_location,
+        corner: p.property_corner,
         notes: p.property_notes,
       }));
 

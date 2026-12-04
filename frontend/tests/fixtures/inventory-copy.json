@@ -1,0 +1,30 @@
+{
+  "lead": {
+    "id": 972,
+    "address": "E-9/21",
+    "location": "Vasant Vihar",
+    "area_size": "430",
+    "area_unit": "YD",
+    "lead_status": "UC",
+    "floor": "FF,TF+Terr",
+    "bhk": "4 BHK",
+    "builder_name": "Aakash Goyel",
+    "car_parking_number": 3,
+    "required_amenities": "park_facing,wide_road",
+    "unit": "CR",
+    "notes": "Private phone 9999999999",
+    "Property_locationUrl": "https://maps.example/private",
+    "floor_pricing": [
+      {
+        "floor_label": "FF",
+        "floor_amount": 21
+      },
+      {
+        "floor_label": "TF+Terr",
+        "floor_amount": 25
+      }
+    ]
+  },
+  "client": "Property RefId: 01-972) 430 Sq. Yds. | Under Construction At Vasant Vihar\nLocation: Vasant Vihar\nSize: 430 Sq. Yds.\nConfiguration: First Floor | Third Floor + Terrace | — 4 Bedrooms\nParking: 3 Cars\nStatus: Under construction\nSpecial Specification: Park Facing | Wide Road\nFirst Floor: ₹21 Cr Negotiable\nThird Floor + Terrace: ₹25 Cr Negotiable",
+  "internal": "Property RefId: 01-972) E-9/21  430 Sq. Yds. | Under Construction At Vasant Vihar\nAddress: E-9/21\nLocation: Vasant Vihar\nSize: 430 Sq. Yds.\nConfiguration: First Floor | Third Floor + Terrace | — 4 Bedrooms\nDeveloper: Aakash Goyel\nParking: 3 Cars\nStatus: Under construction\nSpecial Specification: Park Facing | Wide Road\nFirst Floor: ₹21 Cr Negotiable\nThird Floor + Terrace: ₹25 Cr Negotiable"
+}
