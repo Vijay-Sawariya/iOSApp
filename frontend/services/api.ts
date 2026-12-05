@@ -165,7 +165,6 @@ const getHeaders = () => {
 };
 
 const getApiErrorMessage = async (response: Response, fallback: string): Promise<string> => {
-  notifyAuthFailure(response);
   try {
     const data = await response.json();
     if (typeof data?.detail === 'string') return data.detail;
@@ -208,7 +207,6 @@ const fetchWithCache = async <T>(
     }
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
-        notifyAuthFailure(response);
         let errorMsg = 'Authentication error. Please log in again.';
         try {
           const errorData = await response.json();
@@ -365,26 +363,22 @@ export const api = {
       headers: getHeaders(),
       body: JSON.stringify({ lead_ids: leadIds, transaction }),
     });
-    notifyAuthFailure(response);
     if (!response.ok) throw new Error('Could not load monthly book badges.');
     return response.json();
   },
   searchInventory: async (filters: Record<string, string | number | string[]>) => {
     const response = await fetchWithTimeout(`${API_URL}/api/inventory-search?${monthlyInventoryQuery(filters)}`, { headers: getHeaders() });
-    notifyAuthFailure(response);
     if (!response.ok) throw new Error(await getApiErrorMessage(response, 'Could not search inventory.'));
     return response.json();
   },
   getMonthlyInventory: async (filters: { entry_id?: string; month: string; category: string; search: string; page: number; locations?: string[]; location?: string; address?: string; owner_name?: string; phone?: string; floor?: string; min_area?: string; max_area?: string }): Promise<MonthlyInventoryPage> => {
     const query = monthlyInventoryQuery(filters);
     const response = await fetchWithTimeout(`${API_URL}/api/monthly-inventory?${query}`, { headers: getHeaders() });
-    notifyAuthFailure(response);
     if (!response.ok) throw new Error(await getApiErrorMessage(response, 'Could not load monthly inventory. Please retry when connected.'));
     return response.json();
   },
   updateMonthlyInventoryDetails: async (id: number, data: { Property_locationUrl?: string; building_facing?: string; construction_stage?: string; required_amenities?: string }) => {
     const response = await fetchWithTimeout(`${API_URL}/api/monthly-inventory/${id}/details`, { method: 'POST', headers: getHeaders(), body: JSON.stringify(data) });
-    notifyAuthFailure(response);
     if (!response.ok) {
       const message = await getApiErrorMessage(response, 'Could not save inventory details.');
       if (response.status === 404 && message.trim().toLowerCase() === 'not found') {
@@ -396,7 +390,6 @@ export const api = {
   },
   updateMonthlyInventoryStatus: async (id: number, status: string) => {
     const response = await fetchWithTimeout(`${API_URL}/api/monthly-inventory/${id}/status`, { method: 'POST', headers: getHeaders(), body: JSON.stringify({ inventory_status: status }) });
-    notifyAuthFailure(response);
     if (!response.ok) throw new Error(await getApiErrorMessage(response, 'Could not update inventory status.'));
     return response.json();
   },
@@ -409,7 +402,6 @@ export const api = {
     const response = await fetchWithTimeout(`${API_URL}/api/monthly-inventory/${id}/convert`, {
       method: 'POST', headers: getHeaders(), body: JSON.stringify(data),
     });
-    notifyAuthFailure(response);
     if (!response.ok) throw new Error(await getApiErrorMessage(response, 'Could not convert this book entry.'));
     const result = await response.json();
     await Promise.allSettled([invalidateLeadAccessCaches(result.id), cacheService.remove(CACHE_KEYS.DASHBOARD_STATS)]);
@@ -631,7 +623,6 @@ export const api = {
         headers: getHeaders(),
       });
       if (!response.ok) {
-        notifyAuthFailure(response);
         throw new Error(await getApiErrorMessage(response, 'Failed to load performance'));
       }
       const data = await response.json();
