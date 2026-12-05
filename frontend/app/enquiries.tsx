@@ -39,7 +39,7 @@ export default function EnquiriesScreen() {
     // Render the matching cached page immediately and always refresh in the background.
     const cached = api.getCachedEnquiryManagement({ ...applied, page, tab });
     if (!forceNetwork) setData(cached);
-    setLoading(true); setError('');
+    setLoading(true);
     let refreshed = false;
     // Read saved data alongside the network request so neither waits for the other.
     if (!cached && !forceNetwork && user?.id != null) {
@@ -51,6 +51,7 @@ export default function EnquiriesScreen() {
       const result = await api.getEnquiryManagement({ ...applied, page, tab }, { forceNetwork: true, accountId: user?.id == null ? undefined : String(user.id) });
       refreshed = true;
       if (serial === request.current) {
+        setError('');
         setData(focusedItem && !result.items.some((row: any) => row.id === focusedItem.id)
           ? { ...result, items: [focusedItem, ...result.items] } : result);
       }
@@ -93,7 +94,7 @@ export default function EnquiriesScreen() {
       <View style={{ flex: 1 }}><Text style={s.title}>Enquiry Management</Text><Text style={s.subtitle}>Website, Meta Ad and Magicbricks enquiries</Text></View>
       <TouchableOpacity accessibilityLabel="Refresh enquiries" onPress={() => load(true)}><Ionicons name="refresh" size={22} color={colors.primary} /></TouchableOpacity>
     </View>
-    <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={loading && !data} onRefresh={() => load(true)} />}>
+    <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(true)} />}>
       <View style={s.row}>{(['general','magicbricks'] as const).map(value => <TouchableOpacity key={value} accessibilityRole="tab" accessibilityState={{selected:tab===value}} onPress={() => { if (value === tab) return; request.current++; setTab(value); setPage(1); setData(api.getCachedEnquiryManagement({ ...applied, page: 1, tab: value })); setError(''); }} style={{flex:1,padding:12,borderRadius:10,backgroundColor:tab===value?colors.primary:colors.surfaceRaised,borderWidth:1,borderColor:colors.border}}><Text style={{color:tab===value?'#fff':colors.ink,fontWeight:'700',fontSize:12,textAlign:'center'}}>{value==='magicbricks'?'Magic Brick Enquiries':'Website & Meta Ad'}</Text></TouchableOpacity>)}</View>
       <Text style={s.muted}>Qualify enquiries before converting them to Main Leads.</Text>
       {error ? <View style={s.card}><Text style={s.error}>{error}</Text>{data ? <Text style={s.muted}>Showing saved enquiries. New enquiries will appear when the connection recovers.</Text> : null}<Button title="Retry" onPress={() => load(true)} /></View> : null}
