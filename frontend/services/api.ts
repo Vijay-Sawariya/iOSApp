@@ -1,3 +1,4 @@
+import { fetchEnquiriesWithRetry } from './enquiryRefresh';
 import { AppState } from 'react-native';
 import { CACHE_KEYS, cacheService } from './cacheService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -305,7 +306,11 @@ export const api = {
     if (pending) return pending;
     const generation = enquiryGeneration;
     const request = (async () => {
-      const response = await fetchWithTimeout(`${API_URL}/api/mobile/enquiry-management?${query}`, { headers: getHeaders() });
+      const headers = getHeaders();
+      const response = await fetchEnquiriesWithRetry(
+        () => fetchWithTimeout(`${API_URL}/api/mobile/enquiry-management?${query}`, { headers, cache: 'no-store' }),
+        () => generation === enquiryGeneration,
+      );
       if (!response.ok) throw new Error(await getApiErrorMessage(response, 'Unable to load enquiries'));
       const data = await response.json();
       if (generation === enquiryGeneration) {

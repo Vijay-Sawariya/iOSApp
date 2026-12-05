@@ -2,7 +2,8 @@ import EnquiryPropertyDetails from '../components/EnquiryPropertyDetails';
 import EnquiryContactBadges from '../components/EnquiryContactBadges';
 import EnquiryPhone from '../components/EnquiryPhone';
 import React, { useCallback, useRef, useState } from 'react';
-import { Linking, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { AppState, Linking, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -56,7 +57,31 @@ export default function EnquiriesScreen() {
     } catch (e: any) { if (serial === request.current) setError(e.message || 'Unable to load enquiries.'); }
     finally { if (serial === request.current) setLoading(false); }
   }, [applied, page, tab, canViewEnquiries, user?.id]);
-  useFocusEffect(useCallback(() => { load(); return () => { request.current++; }; }, [load]));
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    let refreshing = false;
+    const refresh = async (forceNetwork = true) => {
+      if (!active || refreshing || AppState.currentState !== 'active') return;
+      refreshing = true;
+      try { await load(forceNetwork); } finally { refreshing = false; }
+    };
+    void refresh(false);
+    const foreground = AppState.addEventListener('change', state => {
+      if (state === 'active') void refresh();
+    });
+    const notification = Notifications.addNotificationReceivedListener(event => {
+      if (event.request.content.data?.type === 'enquiry') void refresh();
+    });
+    // Recover failed reads and pick up new imports while this screen stays open.
+    const timer = setInterval(() => { void refresh(); }, 60000);
+    return () => {
+      active = false;
+      request.current++;
+      foreground.remove();
+      notification.remove();
+      clearInterval(timer);
+    };
+  }, [load]));
   const employeeChoices = [{ value: '', label: 'All accessible' }, { value: 'none', label: 'Unassigned' }, ...(data?.users || []).map((u: any) => ({ value: String(u.id), label: u.full_name || u.username }))];
   const update = (key: keyof typeof EMPTY, value: string | boolean) => setFilters(f => ({ ...f, [key]: value }));
   const stats: [string, string][] = [['total', 'Total enquiries'], ['new_count', 'New enquiries'], ['unassigned', 'Unassigned'], ['assigned', 'Assigned'], ['due', 'Follow-ups due'], ['qualified', 'Qualified'], ['converted', 'Converted Main Leads']];
@@ -71,7 +96,7 @@ export default function EnquiriesScreen() {
     <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={loading && !data} onRefresh={() => load(true)} />}>
       <View style={s.row}>{(['general','magicbricks'] as const).map(value => <TouchableOpacity key={value} accessibilityRole="tab" accessibilityState={{selected:tab===value}} onPress={() => { if (value === tab) return; request.current++; setTab(value); setPage(1); setData(api.getCachedEnquiryManagement({ ...applied, page: 1, tab: value })); setError(''); }} style={{flex:1,padding:12,borderRadius:10,backgroundColor:tab===value?colors.primary:colors.surfaceRaised,borderWidth:1,borderColor:colors.border}}><Text style={{color:tab===value?'#fff':colors.ink,fontWeight:'700',fontSize:12,textAlign:'center'}}>{value==='magicbricks'?'Magic Brick Enquiries':'Website & Meta Ad'}</Text></TouchableOpacity>)}</View>
       <Text style={s.muted}>Qualify enquiries before converting them to Main Leads.</Text>
-      {error ? <View style={s.card}><Text style={s.error}>{error}</Text><Button title="Retry" onPress={() => load(true)} /></View> : null}
+      {error ? <View style={s.card}><Text style={s.error}>{error}</Text>{data ? <Text style={s.muted}>Showing saved enquiries. New enquiries will appear when the connection recovers.</Text> : null}<Button title="Retry" onPress={() => load(true)} /></View> : null}
       {!data && loading ? <EnquiryLoading /> : null}
       {data ? <>
         <View style={s.row}>{stats.map(([key, label]) => <View key={key} style={[s.card, { width: '30%', flexGrow: 1, padding: 10, gap: 4 }]}><Text style={s.muted}>{label}</Text><Text style={s.title}>{data.stats?.[key] || 0}</Text></View>)}</View>

@@ -11,6 +11,10 @@ function setup() {
   let now = 100000;
   class TestDate extends Date { static now() { return now; } }
   let response = { ok: true, status: 200, json: async () => ({ lead_id: 42 }) };
+  const retryExports = {};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../services/enquiryRefresh.ts'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  }).outputText, { exports: retryExports, setTimeout: callback => setTimeout(callback, 0) });
   const exports = {};
   const source = fs.readFileSync(path.join(__dirname, '../services/api.ts'), 'utf8');
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
@@ -18,6 +22,7 @@ function setup() {
     exports, Date: TestDate, AbortController, setTimeout, clearTimeout, console: { log() {} },
     fetch: async (url, options) => { requests.push({ url, options }); return response; },
     require: name => {
+      if (name === './enquiryRefresh') return retryExports;
       if (name === '../constants/config') return { API_URL: 'https://api.example.test' };
       if (name === './cacheService') return { CACHE_KEYS: { REMINDERS: 'reminders', URGENT_FOLLOWUPS: 'urgent', LEADS_CLIENTS: 'clients', LEADS_INVENTORY: 'inventory', LEAD_DETAIL_PREFIX: 'lead_' }, cacheService: { get: async key => stored.get(key) ?? null, set: async (key, value) => { stored.set(key, value); }, remove: async key => removed.push(key) } };
       return {};
