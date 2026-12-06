@@ -21,7 +21,19 @@ import { confirmMapLocation } from '../utils/confirmMapLocation';
 import { getInventoryAmenities } from '../utils/inventory';
 
 type Result = { source: 'inventory' | 'monthly'; record: Lead & MonthlyEntry };
-const empty = { inventory_status: '', capture_filter: '', lead_type: 'sale', address: '', min_area: '', max_area: '', floor: '', min_price: '', max_price: '' };
+const empty = { inventory_source: '', inventory_status: '', capture_filter: '', lead_type: 'sale', address: '', min_area: '', max_area: '', floor: '', min_price: '', max_price: '' };
+const sourceOptions = [
+  { value: '', label: 'All' },
+  { value: 'current_month', label: 'Current Month Book Inventory' },
+  { value: 'inventory', label: 'Inventory' },
+];
+const captureOptions = [
+  { value: '', label: 'All', display: 'All' },
+  { value: 'location_missing', label: 'Location is not captured', display: 'Missing location' },
+  { value: 'direction_missing', label: 'Direction is not captured', display: 'Missing direction' },
+  { value: 'location_captured', label: 'Location Captured', display: 'Location Captured' },
+  { value: 'direction_captured', label: 'Direction Capture', display: 'Direction Capture' },
+];
 const amenityOptions = { park_facing: 'Park Facing', park_at_rear: 'Park at Rear', wide_road: 'Wide Road', peaceful_location: 'Peaceful Location', main_road: 'Main Road', corner: 'Corner', t_point: 'T-Point' };
 
 // Both sources deliberately use this one card and the same capture controls.
@@ -158,10 +170,14 @@ export default function InventorySearchScreen() {
       <View style={styles.dropdownField}><CustomDropdown label="Inventory status" value={criteria.inventory_status === 'sold' ? 'Sold' : criteria.inventory_status === 'already rented' ? 'Already rented' : 'Available inventory'}
         options={['Available inventory', 'Sold', 'Already rented']}
         onSelect={value => setCriteria(previous => ({ ...previous, inventory_status: value === 'Available inventory' ? '' : value.toLowerCase() }))} /></View>
-      <View style={styles.dropdownField}><CustomDropdown label="Capture status" value={criteria.capture_filter === 'location_missing' ? 'Location is not captured' : criteria.capture_filter === 'direction_missing' ? 'Direction is not captured' : 'All'}
-        displayValue={criteria.capture_filter === 'location_missing' ? 'Missing location' : criteria.capture_filter === 'direction_missing' ? 'Missing direction' : 'All'}
-        options={['All', 'Location is not captured', 'Direction is not captured']}
-        onSelect={value => setCriteria(previous => ({ ...previous, capture_filter: value === 'All' ? '' : value === 'Location is not captured' ? 'location_missing' : 'direction_missing' }))} /></View></View>
+      <View style={styles.dropdownField}><CustomDropdown label="Inventory source" value={sourceOptions.find(option => option.value === criteria.inventory_source)?.label || 'All'}
+        displayValue={criteria.inventory_source === 'current_month' ? 'Current Month Book' : sourceOptions.find(option => option.value === criteria.inventory_source)?.label || 'All'}
+        options={sourceOptions.map(option => option.label)}
+        onSelect={label => setCriteria(previous => ({ ...previous, inventory_source: sourceOptions.find(option => option.label === label)?.value || '' }))} /></View>
+      <View style={styles.dropdownField}><CustomDropdown label="Capture status" value={captureOptions.find(option => option.value === criteria.capture_filter)?.label || 'All'}
+        displayValue={captureOptions.find(option => option.value === criteria.capture_filter)?.display || 'All'}
+        options={captureOptions.map(option => option.label)}
+        onSelect={label => setCriteria(previous => ({ ...previous, capture_filter: captureOptions.find(option => option.label === label)?.value || '' }))} /></View></View>
       <SearchableMultiSelect label="Location" options={LOCATIONS} selectedValues={selectedLocations}
         placeholder="All locations" searchPlaceholder="Type to search locations..."
         onToggle={location => setSelectedLocations(previous => previous.includes(location) ? previous.filter(value => value !== location) : [...previous, location])} />
@@ -178,7 +194,7 @@ export default function InventorySearchScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background }, header: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, backgroundColor: colors.surface }, title: { fontSize: 20, fontWeight: '700', color: colors.ink },
   list: { padding: 16 }, card: { backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: 16, marginBottom: 12, gap: 12 }, cardTitle: { fontSize: 17, fontWeight: '700', color: colors.ink, flexShrink: 1 },
-  criteriaHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }, criteriaBody: { gap: 8 }, dropdownField: { flex: 1, minWidth: 0 },
+  criteriaHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }, criteriaBody: { gap: 8 }, dropdownField: { flexBasis: '46%', flexGrow: 1, minWidth: 0 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, field: { width: '46%', flexGrow: 1, gap: 6 }, input: { padding: 12, minHeight: 44, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, color: colors.ink },
   addressRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   noteButton: { minHeight: 44, justifyContent: 'center' }, note: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },

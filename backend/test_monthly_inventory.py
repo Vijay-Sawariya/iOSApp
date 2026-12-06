@@ -203,12 +203,14 @@ class MonthlyTests(unittest.TestCase):
         self.assertEqual(self.db.rollbacks, 2)
 
     def test_duplicate_sale_and_rent_follow_web_identity(self):
-        existing = dict(PAYLOAD, id=77, address=' c – 5 ', location='ANAND NIKETAN', phone='9899999999', lead_type='builder')
+        existing = dict(PAYLOAD, id=77, address=' c – 5 ', location='ANAND NIKETAN', phone='9811111111', lead_type='builder')
         self.assertTrue(books.duplicates(PAYLOAD, existing))
+        self.assertTrue(books.duplicates(PAYLOAD, dict(existing, phone='9899999999', name='Different owner')))
+        self.assertFalse(books.duplicates(PAYLOAD, dict(existing, floor='SF')))
         self.assertFalse(books.duplicates(PAYLOAD, dict(existing, address='C/5')))
         self.assertFalse(books.duplicates(PAYLOAD, dict(existing, location='Anand Lok')))
         rent = dict(PAYLOAD, lead_type='landlord')
-        self.assertFalse(books.duplicates(rent, dict(existing, lead_type='rent')))
+        self.assertFalse(books.duplicates(rent, dict(existing, lead_type='rent', phone='9899999999')))
         self.assertTrue(books.duplicates(rent, dict(existing, lead_type='rent', phone='+91 98111 11111')))
         for store in (self.db.leads, self.db.telecaller):
             store.append(existing)
@@ -253,7 +255,7 @@ class MonthlyTests(unittest.TestCase):
             self.assertFalse(self.db.leads)
 
     def test_cards_match_address_and_location_and_month_pdf(self):
-        self.db.leads = [dict(id=1, address='C5', location='Anand Lok'), dict(id=2, address='C 5', location='ANAND NIKETAN')]
+        self.db.leads = [dict(id=1, address='C5', location='Anand Lok'), dict(id=2, address='C 5', location='ANAND NIKETAN', floor=ENTRY['floor'], phone=ENTRY['phone'])]
         response = self.client.get('/api/monthly-inventory?month=2026-10&category=residential_sale&search=Owner&page=1')
         self.assertEqual(response.status_code, 200, response.text)
         data = response.json()

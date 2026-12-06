@@ -115,8 +115,8 @@ Monthly rows stay hidden whenever main inventory exists, even if that lead does
 not satisfy other search criteria. Rows with blank address or locality retain
 separate identities. Counts and pagination use the same deduplicated set.
 
-Capture status offers All, Location is not captured, and Direction is not
-captured. It checks shared captures across matching records, including older
+Capture status offers All, Location is not captured, Direction is not
+captured, Location Captured, and Direction Capture. It checks shared captures across matching records, including older
 book entries. A capture filter alone is a valid search criterion.
 
 The shared construction picker and backend validator now include Old Structure
@@ -124,3 +124,15 @@ and Ready on every screen using that picker. T-Point uses the existing
 required_amenities field; the dropdown API supplies it alongside database-defined
 amenities, and monthly conversion retains it. No additional database columns
 are needed for these options. Deploy the updated backend and rebuild the app.
+
+
+Find Inventory also offers an Inventory source dropdown: All (default), Current
+Month Book Inventory, and Inventory. All preserves the combined historical search;
+Inventory restricts results to main inventory. Current Month Book Inventory uses
+the calendar month in Asia/Kolkata, falling back to the latest uploaded month per category, and returns entries from those books,
+including entries that also match main inventory. Duplicate properties within the
+selected source remain collapsed, and shared location/direction captures still
+resolve across all matching records. Reset restores All. Deploy the updated search
+API and rebuild the app to enable the filter.
+
+Find Inventory and sale duplicate checks now distinguish listings by address, locality and floor, regardless of owner name or phone. Missing floor data is kept separate in search. Shared GPS/direction remains building-wide. Book-to-lead links require the same address/locality/floor identity.
