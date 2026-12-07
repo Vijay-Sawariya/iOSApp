@@ -10,20 +10,22 @@ from inventory_sort import address_order_sql
 
 def criteria_sql(alias, values):
     where, args = [], []
+    normalize = lambda column: f"REGEXP_REPLACE(LOWER({search_text_sql(column)}), '[[:space:],.‐‑‒–—−-]+', '')"
     for field in ('address', 'location', 'floor'):
         value = values.get(field, '').strip()
         if value:
             if field == 'address':
                 # Use the same separators as property identity matching, on both
                 # stored addresses and input, independent of legacy collations.
-                normalize = lambda column: f"REGEXP_REPLACE(LOWER({search_text_sql(column)}), '[[:space:],.‐‑‒–—−-]+', '')"
                 where.append(f"{normalize(alias + '.address')} LIKE {normalize('%s')} ESCAPE '!'")
+            elif field == 'location':
+                where.append(f"{normalize(alias + '.location')} LIKE {normalize('%s')} ESCAPE '!'")
             else:
                 where.append(f"{alias}.{field} LIKE %s ESCAPE '!'")
             args.append('%' + value.replace('!', '!!').replace('%', '!%').replace('_', '!_') + '%')
     locations = list(dict.fromkeys(value.strip() for value in (values.get('locations') or []) if value.strip()))
     if locations:
-        where.append('(' + ' OR '.join(f"{alias}.location LIKE %s ESCAPE '!'" for _ in locations) + ')')
+        where.append('(' + ' OR '.join(f"{normalize(alias + '.location')} LIKE {normalize('%s')} ESCAPE '!'" for _ in locations) + ')')
         args.extend('%' + value.replace('!', '!!').replace('%', '!%').replace('_', '!_') + '%' for value in locations)
     for field, operator in (('min_area', '>='), ('max_area', '<=')):
         if values.get(field) is not None:
@@ -44,6 +46,14 @@ def search_text_sql(column):
     return f"CONVERT({column} USING utf8mb4) COLLATE utf8mb4_unicode_ci"
 
 
+def selected_book_month_sql(category):
+    # Prefer this calendar month; otherwise use the latest uploaded book month,
+    # including advance uploads. Resolve per category before applying search filters.
+    return ("SELECT COALESCE(MAX(CASE WHEN pb.book_month = %s THEN pb.book_month END), "
+            "MAX(pb.book_month)) FROM monthly_inventory_books pb "
+            f"WHERE pb.category={category}")
+
+
 def property_search_cte(current_month_only=False):
     # Same property identity used for shared GPS/direction captures. Blank identities
     # remain separate rather than collapsing unrelated records.
@@ -51,7 +61,7 @@ def property_search_cte(current_month_only=False):
     inventory = "COALESCE(l.is_deleted,0)=0 AND (LOWER(TRIM(l.lead_type)) IN ('seller','builder','owner','landlord','rent','agent') OR LOWER(TRIM(l.source_type))='cold_calling')"
     fields = lambda alias: ','.join(f"{search_text_sql(alias + '.' + field)} AS {field}" for field in
                                       ('address', 'location', 'floor', 'Property_locationUrl', 'building_facing'))
-    rank_order = ("CASE WHEN source='monthly' AND book_month = (SELECT MAX(pb.book_month) FROM monthly_inventory_books pb WHERE pb.category=listing_keys.category AND pb.book_month < %s) THEN 0 ELSE 1 END,"
+    rank_order = (f"CASE WHEN source='monthly' AND book_month = ({selected_book_month_sql('listing_keys.category')}) THEN 0 ELSE 1 END,"
                   if current_month_only else '') + 'priority,book_month DESC,id DESC'
     return f"""WITH property_records AS (
       SELECT l.id,'inventory' AS source,0 AS priority,NULL AS book_month,NULL AS category,{search_text_sql('l.phone')} AS owner_phone,{search_text_sql('l.name')} AS owner_name,{fields('l')} FROM leads l WHERE {inventory}
@@ -113,10 +123,9 @@ def register_routes(router, env):
                 mw.append('1=0')
             elif current_month_only:
                 month = datetime.now(ZoneInfo('Asia/Kolkata')).replace(day=1)
-                next_month = month.replace(year=month.year + 1, month=1) if month.month == 12 else month.replace(month=month.month + 1)
-                cte_args = [next_month.strftime('%Y-%m-%d')]
+                cte_args = [month.strftime('%Y-%m-%d')]
                 lw.append('1=0')
-                mw.append('b.book_month = (SELECT MAX(pb.book_month) FROM monthly_inventory_books pb WHERE pb.category=b.category AND pb.book_month < %s)')
+                mw.append(f'b.book_month = ({selected_book_month_sql("b.category")})')
                 ma.extend(cte_args)
             if inventory_status:
                 lw.append("LOWER(TRIM(COALESCE(l.lead_status,''))) = %s")
