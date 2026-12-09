@@ -1003,6 +1003,7 @@ export default function LeadDetailScreen() {
       {/* Lead Dates */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>{'Lead Information'}</Text>
+        {isInventoryLead() ? renderDetailRow('person-outline', 'Created by', lead.created_by_name || 'Unknown') : null}
         <View style={styles.leadDatesRow}>
           <View style={styles.leadDateItem}>
             <Ionicons name="calendar-outline" size={18} color="#6B7280" />

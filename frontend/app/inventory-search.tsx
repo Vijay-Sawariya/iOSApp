@@ -21,7 +21,7 @@ import { confirmMapLocation } from '../utils/confirmMapLocation';
 import { getInventoryAmenities } from '../utils/inventory';
 
 type Result = { source: 'inventory' | 'monthly'; record: Lead & MonthlyEntry };
-const empty = { inventory_source: '', inventory_status: '', capture_filter: '', lead_type: 'sale', address: '', min_area: '', max_area: '', floor: '', min_price: '', max_price: '' };
+const empty = { inventory_source: '', inventory_status: '', capture_filter: '', lead_type: 'sale', name: '', address: '', min_area: '', max_area: '', floor: '', min_price: '', max_price: '' };
 const sourceOptions = [
   { value: '', label: 'All' },
   { value: 'current_month', label: 'Current Month Book Inventory' },
@@ -71,33 +71,38 @@ function InventoryResultCard({ item, reload }: { item: Result; reload: () => voi
   const budget = record.budget_max || record.budget_min;
   const labels = getInventoryAmenities(record);
   const openLead = () => router.push(`/leads/${monthly ? (record.converted_lead_id || record.matching_lead_id) : record.id}` as any);
-  return <View style={[styles.card, !monthly && isAgentInventory(record.lead_type) && agentInventoryAccent]}>
+  const status = monthly ? record.inventory_status : record.lead_status;
+  const hasPrice = Boolean(prices || (!monthly && budget));
+  const specs = [
+    { label: 'Area', value: record.area_size ? `${record.area_size} ${record.area_unit || 'YD'}` : '' },
+    { label: 'Floor', value: record.floor },
+    { label: 'Configuration', value: monthly ? record.configuration : record.bhk },
+  ].filter(spec => spec.value);
+  return <View style={[styles.card, styles.resultCard, monthly && styles.monthlyCard, !monthly && isAgentInventory(record.lead_type) && agentInventoryAccent]}>
     {!monthly && <InventorySourceBadge leadType={record.lead_type} />}
-    <View style={styles.row}><Text style={[styles.sourceBadge, monthly ? styles.monthlyBadge : styles.inventoryBadge]}>{monthly ? 'Monthly Book Inventory' : 'Inventory'}</Text>
-      <Text style={styles.tag}>{monthly ? String(record.book_month).slice(0, 7) : record.source_type === 'cold_calling' ? 'Cold Calling' : record.lead_type}</Text></View>
-    <Text style={styles.cardTitle}>{identity} · {name || 'Inventory'}</Text>
-    {!!record.phone && <PhoneNumbers phone={record.phone} />}
-    <TouchableOpacity style={styles.addressRow} disabled={busy} onPress={() => {
+    <View style={styles.resultHeader}><View style={styles.row}><Text style={[styles.sourceBadge, monthly ? styles.monthlyBadge : styles.inventoryBadge]}>{monthly ? 'Monthly Book' : 'Lead Inventory'}</Text><Text style={styles.recordIdentity}>{identity}</Text></View>
+      <Text style={styles.sourceContext}>{monthly ? String(record.book_month).slice(0, 7) : record.source_type === 'cold_calling' ? 'Cold Calling' : record.lead_type}</Text></View>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={hasMapUrl ? 'Open property location in maps' : 'Capture property location'} style={styles.addressRow} disabled={busy} onPress={() => {
       if (mapUrl) void Linking.openURL(mapUrl).catch(() => Alert.alert('Unable to open map'));
       else void capture();
-    }}>{hasMapUrl ? <GoogleMapsIcon /> : <Ionicons name="location" size={18} color={colors.primary} />}<Text style={[styles.link, hasMapUrl && styles.savedLocation]}>{[record.address, record.location].filter(Boolean).join(', ') || 'Capture location'}</Text>{busy && <ActivityIndicator />}</TouchableOpacity>
-    <View style={styles.row}>{[record.area_size ? `${record.area_size} ${record.area_unit || 'YD'}` : '', record.floor, monthly ? record.configuration : record.bhk, monthly ? record.inventory_status : record.lead_status].filter(Boolean).map((value, i) => <Text key={i} style={styles.tag}>{value}</Text>)}</View>
-    <Text style={styles.price}>{prices || (!monthly && budget ? `${budget} ${record.unit || 'CR'}` : 'Price not specified')}</Text>
-    <View style={styles.row}><InventoryDirection value={record.building_facing || ''} onSave={building_facing => save({ building_facing })} /><ConstructionStage value={record.construction_stage || ''} onSave={construction_stage => save({ construction_stage })} /></View>
-    {!!labels.length && <Text style={styles.muted}>{labels.join(' • ')}</Text>}
+    }}><View style={styles.propertyAddress}><Text style={styles.propertyTitle}>{record.address || record.location || 'Address not specified'}</Text>{!!record.address && !!record.location && <Text style={styles.locality}>{record.location}</Text>}</View><View style={[styles.mapButton, hasMapUrl && styles.mapButtonSaved]}>{busy ? <ActivityIndicator size="small" color={colors.primary} /> : hasMapUrl ? <GoogleMapsIcon /> : <Ionicons name="location-outline" size={20} color={colors.primary} />}<Text style={styles.mapButtonLabel}>{hasMapUrl ? 'Map' : 'Locate'}</Text></View></TouchableOpacity>
+    <View style={styles.priceRow}><View style={styles.priceBlock}><Text style={styles.eyebrow}>ASKING PRICE</Text><Text style={[styles.askingPrice, !hasPrice && styles.unpriced]}>{prices || (!monthly && budget ? `${budget} ${record.unit || 'CR'}` : 'Price not specified')}</Text></View>{!!status && <View style={styles.statusPill}><Text style={styles.statusText}>{status}</Text></View>}</View>
+    {!!specs.length && <View style={styles.specGrid}>{specs.map(spec => <View key={spec.label} style={styles.specItem}><Text style={styles.specLabel}>{spec.label}</Text><Text style={styles.specValue}>{spec.value}</Text></View>)}</View>}
+    <View style={styles.contactPanel}><View style={styles.contactIcon}><Ionicons name="person-outline" size={17} color={colors.primary} /></View><View style={styles.contactDetails}><Text style={styles.contactName}>{name || 'Contact not specified'}</Text>{!!record.phone && <PhoneNumbers phone={record.phone} textStyle={styles.contactPhone} />}{!monthly && <Text style={styles.creator}>Created by <Text style={styles.creatorName}>{record.created_by_name?.trim() || 'Unknown'}</Text></Text>}</View>{!!record.phone && <Ionicons name="call-outline" size={16} color={colors.primary} />}</View>
+    <View style={styles.propertyDetails}><Text style={styles.eyebrow}>PROPERTY DETAILS</Text><View style={styles.captureControl}><InventoryDirection value={record.building_facing || ''} onSave={building_facing => save({ building_facing })} /></View><View style={styles.captureControl}><ConstructionStage value={record.construction_stage || ''} onSave={construction_stage => save({ construction_stage })} /></View>{!!labels.length && <Text style={styles.amenitiesSummary}>{labels.join(' • ')}</Text>}</View>
     {monthly && <View>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Original Book Note" accessibilityState={{ expanded: noteExpanded }} onPress={() => setNoteExpanded(previous => !previous)} style={styles.noteButton}>
         <Text style={styles.muted}>{noteExpanded ? '▾' : '▸'} Original Book Note</Text>
       </TouchableOpacity>
       {noteExpanded && <Text style={styles.note}>{record.note}</Text>}
     </View>}
-    <View style={styles.row}>
-      <TouchableOpacity style={styles.action} onPress={() => {
+    <View style={styles.cardActions}>
+      <TouchableOpacity accessibilityRole="button" style={styles.amenitiesAction} onPress={() => {
         setAmenities((record.required_amenities || '').split(',').filter(Boolean));
         setAmenities(previous => [...new Set([...previous, ...Object.keys(amenityOptions).filter(key => ['1', 'true', 'yes'].includes(String(record[key as keyof Lead]).toLowerCase()))])]);
         setEditingAmenities(true);
-      }}><Text style={styles.link}>Amenities</Text></TouchableOpacity>
-      {(!monthly || !!(record.converted_lead_id || record.matching_lead_id)) ? <TouchableOpacity style={styles.action} onPress={openLead}><Text style={styles.link}>View Inventory</Text></TouchableOpacity> : <TouchableOpacity style={styles.action} onPress={() => router.push({ pathname: '/leads/add', params: conversionParams(record) } as any)}><Text style={styles.link}>Convert to Inventory</Text></TouchableOpacity>}
+      }}><Ionicons name="options-outline" size={17} color={colors.primary} /><Text style={styles.secondaryActionText}>Amenities</Text></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" style={styles.viewAction} onPress={(!monthly || !!(record.converted_lead_id || record.matching_lead_id)) ? openLead : () => router.push({ pathname: '/leads/add', params: conversionParams(record) } as any)}><Text style={styles.primaryActionText}>{(!monthly || !!(record.converted_lead_id || record.matching_lead_id)) ? 'View Inventory' : 'Convert to Inventory'}</Text><Ionicons name="arrow-forward" size={17} color={colors.white} /></TouchableOpacity>
     </View>
     <Modal visible={editingAmenities} transparent animationType="fade" onRequestClose={() => !busy && setEditingAmenities(false)}><View style={styles.overlay}><View style={styles.card}>
       <Text style={styles.cardTitle}>Amenities</Text>
@@ -164,7 +169,7 @@ export default function InventorySearchScreen() {
           <Text style={styles.cardTitle}>Search criteria</Text><View style={styles.row}><Text style={styles.link}>{criteriaExpanded ? 'Hide' : 'Show'}</Text><Ionicons name={criteriaExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} /></View>
         </TouchableOpacity>
         {criteriaExpanded && <View style={styles.criteriaBody}><View style={styles.grid}>
-        {Object.entries({ address: 'Address', min_area: 'Minimum area (sq yd)', max_area: 'Maximum area (sq yd)', floor: 'Floor', min_price: 'Minimum price (₹)', max_price: 'Maximum price (₹)' }).map(([key, label]) => <View key={key} style={styles.field}><Text style={styles.muted}>{label}</Text><TextInput accessibilityLabel={label} placeholder={label} style={styles.input} value={criteria[key as keyof typeof empty]} keyboardType={key.startsWith('min_') || key.startsWith('max_') ? 'decimal-pad' : 'default'} onChangeText={value => setCriteria(previous => ({ ...previous, [key]: value }))} onSubmitEditing={search} returnKeyType="search" /></View>)}
+        {Object.entries({ name: 'Name', address: 'Address', min_area: 'Minimum area (sq yd)', max_area: 'Maximum area (sq yd)', floor: 'Floor', min_price: 'Minimum price (₹)', max_price: 'Maximum price (₹)' }).map(([key, label]) => <View key={key} style={styles.field}><Text style={styles.muted}>{label}</Text><TextInput accessibilityLabel={label} placeholder={label} style={styles.input} value={criteria[key as keyof typeof empty]} keyboardType={key.startsWith('min_') || key.startsWith('max_') ? 'decimal-pad' : 'default'} onChangeText={value => setCriteria(previous => ({ ...previous, [key]: value }))} onSubmitEditing={search} returnKeyType="search" /></View>)}
       </View><View style={styles.grid}><View style={styles.dropdownField}><CustomDropdown label="Lead type" value={criteria.lead_type === 'sale' ? 'Sale' : criteria.lead_type === 'rent' ? 'Rent' : 'All'}
         options={['All', 'Sale', 'Rent']} onSelect={value => setCriteria(previous => ({ ...previous, lead_type: value === 'All' ? '' : value.toLowerCase() }))} /></View>
       <View style={styles.dropdownField}><CustomDropdown label="Inventory status" value={criteria.inventory_status === 'sold' ? 'Sold' : criteria.inventory_status === 'already rented' ? 'Already rented' : 'Available inventory'}
@@ -196,7 +201,15 @@ const styles = StyleSheet.create({
   list: { padding: 16 }, card: { backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: 16, marginBottom: 12, gap: 12 }, cardTitle: { fontSize: 17, fontWeight: '700', color: colors.ink, flexShrink: 1 },
   criteriaHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }, criteriaBody: { gap: 8 }, dropdownField: { flexBasis: '46%', flexGrow: 1, minWidth: 0 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, field: { width: '46%', flexGrow: 1, gap: 6 }, input: { padding: 12, minHeight: 44, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, color: colors.ink },
-  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  resultCard: { padding: 16, gap: 16, borderRadius: radii.xl, borderTopWidth: 3, borderTopColor: colors.primary }, monthlyCard: { borderTopColor: colors.purple },
+  resultHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, recordIdentity: { fontSize: 11, color: colors.inkMuted, fontWeight: '500' }, sourceContext: { fontSize: 11, color: colors.inkMuted, textTransform: 'capitalize', flexShrink: 1 },
+  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54 }, propertyAddress: { flex: 1, gap: 4 }, propertyTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700', color: colors.ink }, locality: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+  mapButton: { minWidth: 52, minHeight: 54, padding: 8, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: radii.md, backgroundColor: colors.primarySoft }, mapButtonSaved: { backgroundColor: colors.accentSoft }, mapButtonLabel: { fontSize: 10, fontWeight: '600', color: colors.primary },
+  priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, priceBlock: { flexBasis: 150, flexGrow: 1, gap: 4 }, eyebrow: { fontSize: 10, fontWeight: '700', letterSpacing: 1.1, color: colors.inkMuted }, askingPrice: { fontSize: 22, lineHeight: 29, fontWeight: '700', color: colors.accent }, unpriced: { fontSize: 16, lineHeight: 23, fontWeight: '500', color: colors.inkMuted }, statusPill: { maxWidth: '100%', paddingHorizontal: 9, paddingVertical: 6, borderRadius: radii.pill, backgroundColor: colors.surfaceMuted }, statusText: { fontSize: 11, fontWeight: '600', color: colors.inkMuted },
+  specGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, specItem: { flexBasis: 75, flexGrow: 1, paddingHorizontal: 10, paddingVertical: 10, gap: 5, backgroundColor: colors.surfaceMuted, borderRadius: radii.sm }, specLabel: { fontSize: 10, color: colors.inkMuted }, specValue: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  contactPanel: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md }, contactIcon: { height: 32, width: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft }, contactDetails: { flex: 1, gap: 5 }, contactName: { fontSize: 13, fontWeight: '600', color: colors.ink }, contactPhone: { fontSize: 14, lineHeight: 21, fontWeight: '600', color: colors.primary }, creator: { fontSize: 11, lineHeight: 16, color: colors.inkMuted }, creatorName: { fontWeight: '600' },
+  propertyDetails: { gap: 8 }, captureControl: { alignSelf: 'flex-start', maxWidth: '100%', paddingVertical: 4 }, amenitiesSummary: { fontSize: 12, lineHeight: 19, color: colors.inkMuted },
+  cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 12, borderTopWidth: 1, borderColor: colors.border }, amenitiesAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 46, paddingHorizontal: 12, paddingVertical: 10, flexBasis: 110, flexGrow: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md }, viewAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, paddingHorizontal: 14, paddingVertical: 10, flexBasis: 150, flexGrow: 2, backgroundColor: colors.primary, borderRadius: radii.md }, secondaryActionText: { fontSize: 13, fontWeight: '600', color: colors.primary, flexShrink: 1 }, primaryActionText: { fontSize: 13, fontWeight: '700', color: colors.white, flexShrink: 1 },
   noteButton: { minHeight: 44, justifyContent: 'center' }, note: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
   savedLocation: { color: '#EA4335' }, sourceBadge: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: radii.pill, fontSize: 12, fontWeight: '700' }, inventoryBadge: { backgroundColor: '#DBEAFE', color: '#1E40AF' }, monthlyBadge: { backgroundColor: '#EDE9FE', color: '#6D28D9' },
   muted: { color: colors.inkMuted, fontSize: 12 }, link: { color: colors.primary, fontWeight: '600', flexShrink: 1 }, tag: { padding: 6, backgroundColor: colors.surfaceMuted, borderRadius: radii.pill, color: colors.inkMuted, fontSize: 12 }, price: { color: '#047857', fontWeight: '600' }, action: { padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm }, primary: { backgroundColor: colors.primary }, overlay: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#0007' },

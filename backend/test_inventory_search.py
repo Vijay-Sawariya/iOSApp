@@ -18,7 +18,7 @@ class CaptureFilterTest(unittest.TestCase):
         self.addCleanup(self.db.close)
         self.db.create_function('CONCAT', -1, lambda *values: ''.join(map(str, values)))
         self.db.create_function('REGEXP_REPLACE', 3, lambda value, pattern, replacement:
-                                re.sub(pattern.replace('[[:space:]', r'[\s'), replacement, value))
+                                re.sub(pattern.replace('[[:space:]', r'[\s'), replacement.replace('$2', r'\g<2>'), value))
         self.db.executescript("""
             CREATE TABLE leads(id INT,is_deleted INT,lead_type TEXT,source_type TEXT,lead_status TEXT,address TEXT,location TEXT,Property_locationUrl TEXT,building_facing TEXT);
             CREATE TABLE monthly_inventory_books(id INT,book_month TEXT,category TEXT);
@@ -35,9 +35,15 @@ class CaptureFilterTest(unittest.TestCase):
         """)
 
         self.db.executescript("""
+            ALTER TABLE leads ADD COLUMN construction_stage TEXT;
+            ALTER TABLE monthly_inventory_entries ADD COLUMN construction_stage TEXT;
             ALTER TABLE leads ADD COLUMN floor TEXT DEFAULT 'FF';
             ALTER TABLE leads ADD COLUMN name TEXT DEFAULT 'Owner';
             ALTER TABLE leads ADD COLUMN phone TEXT DEFAULT '9999999999';
+            ALTER TABLE leads ADD COLUMN created_by INT;
+            CREATE TABLE users(id INT, full_name TEXT);
+            INSERT INTO users VALUES(7,'Inventory Creator');
+            UPDATE leads SET created_by=7 WHERE id=1;
             ALTER TABLE monthly_inventory_entries ADD COLUMN floor TEXT DEFAULT 'FF';
             ALTER TABLE monthly_inventory_entries ADD COLUMN owner_name TEXT DEFAULT 'Owner';
             ALTER TABLE monthly_inventory_entries ADD COLUMN phone TEXT DEFAULT '9999999999';
@@ -45,7 +51,7 @@ class CaptureFilterTest(unittest.TestCase):
 
         class Cursor:
             def execute(cursor, sql, args=()):
-                sql = re.sub(r'CONVERT\((\w+\.\w+) USING utf8mb4\) COLLATE utf8mb4_unicode_ci', r'\1', sql)
+                sql = re.sub(r'CONVERT\((\w+\.\w+|%s) USING utf8mb4\) COLLATE utf8mb4_unicode_ci', r'\1', sql)
                 cursor.result = self.db.execute(sql.replace('%s', '?'), args)
 
             def fetchone(cursor):
@@ -140,14 +146,64 @@ class CaptureFilterTest(unittest.TestCase):
         """)
         with patch.object(inventory_search, 'address_order_sql', return_value='id'), patch.object(inventory_search, 'hydrate_captures'):
             result = self.client.get('/inventory-search', params={'inventory_source':'inventory','locations':['Vasant Vihar']}).json()
-            self.assertEqual(sorted(item['record']['id'] for item in result['items']), [21,22,23])
-            self.assertEqual(result['total'], 3)
+            self.assertEqual(sorted(item['record']['id'] for item in result['items']), [20,21,22,23])
+            self.assertEqual(result['total'], 4)
+
+    def test_name_search_and_latest_book_captures(self):
+        self.db.executescript("""
+            INSERT INTO monthly_inventory_books VALUES
+            (2,'2026-10-01','residential_sale'),(3,'2026-12-01','residential_sale');
+            UPDATE monthly_inventory_entries SET owner_name='October Owner', book_id=2,
+                construction_stage='Under Construction', Property_locationUrl='oct-map', building_facing='East' WHERE id=11;
+            INSERT INTO monthly_inventory_entries(id,book_id,is_deleted,inventory_status,address,location,owner_name,phone,floor,construction_stage)
+            VALUES(12,3,0,'Available','E','Delhi','December Owner','9999999999','SF','');
+        """)
+        with patch.object(inventory_search, 'address_order_sql', return_value='id'):
+            result = self.client.get('/inventory-search', params={'name': 'December'}).json()
+            self.assertEqual(result['total'], 1)
+            row = result['items'][0]['record']
+            self.assertEqual(row['id'], 12)
+            self.assertEqual(row['floor'], 'SF')
+            self.assertEqual(row['construction_stage'], 'Under Construction')
+            self.assertEqual(row['Property_locationUrl'], 'oct-map')
+            self.assertEqual(row['building_facing'], 'East')
+            self.assertEqual(self.client.get('/inventory-search', params={'name': 'October'}).json()['total'], 0)
+            self.assertEqual(self.client.get('/inventory-search', params={'name': 'Owner', 'inventory_source': 'inventory'}).json()['total'], 4)
 
     def test_invalid_filter_and_access(self):
         self.assertEqual(self.client.get('/inventory-search', params={'inventory_source': 'invalid'}).status_code, 422)
         self.assertEqual(self.client.get('/inventory-search', params={'capture_filter': 'invalid'}).status_code, 422)
         self.user['username'] = 'someone_else'
         self.assertEqual(self.client.get('/inventory-search', params={'capture_filter': 'location_captured'}).status_code, 403)
+
+    def test_address_location_phone_prefers_lead_across_floors(self):
+        self.db.executescript("""
+            UPDATE leads SET address='S-311', location='Panchsheel Park',
+                phone='+91 98104 12645', floor='TF+Terr' WHERE id=1;
+            UPDATE monthly_inventory_entries SET address='s 311', location='PANCHSHEEL PARK',
+                phone='9810412645', floor='TF+STILT' WHERE id=10;
+        """)
+        with patch.object(inventory_search, 'address_order_sql', return_value='id'), patch.object(inventory_search, 'hydrate_captures'):
+            result = self.client.get('/inventory-search', params={'location': 'Panchsheel Park'}).json()
+            self.assertEqual(result['total'], 1)
+            self.assertEqual(result['items'][0]['source'], 'inventory')
+            for floor in ('TF+Terr', 'Third Floor & Terrace'):
+                with self.subTest(floor=floor):
+                    self.db.execute('UPDATE monthly_inventory_entries SET floor=? WHERE id=10', (floor,))
+                    result = self.client.get('/inventory-search', params={'location': 'Panchsheel Park'}).json()
+                    self.assertEqual(result['total'], 1)
+                    self.assertEqual(result['items'][0]['source'], 'inventory')
+                    self.assertEqual(result['items'][0]['record']['created_by_name'], 'Inventory Creator')
+            for field, value in (('phone', '9810412646'), ('phone', ''), ('phone', None),
+                                 ('address', 'S-312'), ('location', 'Delhi')):
+                with self.subTest(field=field, value=value):
+                    self.db.execute('SAVEPOINT distinct_identity')
+                    self.db.execute(f'UPDATE monthly_inventory_entries SET {field}=? WHERE id=10', (value,))
+                    result = self.client.get('/inventory-search', params={'lead_type': 'sale'}).json()
+                    self.assertIn(('monthly', 10), [(item['source'], item['record']['id']) for item in result['items']])
+                    self.assertIn(('inventory', 1), [(item['source'], item['record']['id']) for item in result['items']])
+                    self.db.execute('ROLLBACK TO distinct_identity')
+                    self.db.execute('RELEASE distinct_identity')
 
 
 if __name__ == '__main__':
