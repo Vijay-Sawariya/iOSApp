@@ -51,7 +51,7 @@ export function ConstructionStage({ value, onSave }: { value: string; onSave: (s
 
 const styles = StyleSheet.create({
   chip: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radii.pill, borderWidth: 1, borderColor: '#C5E8EC', backgroundColor: '#ECFEFF' },
-  chipText: { fontSize: 12, fontWeight: '600', color: '#0891B2' },
+  chipText: { flexShrink: 1, fontSize: 12, fontWeight: '600', color: '#0891B2' },
   overlay: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#0007' },
   picker: { width: '100%', maxWidth: 400, alignSelf: 'center', borderRadius: radii.lg, padding: 20, gap: 16, backgroundColor: colors.surfaceRaised },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
